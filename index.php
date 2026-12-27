@@ -1495,9 +1495,71 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         header("Content-Security-Policy: default-src 'none'; img-src 'self' data: https:; "
             . "media-src 'self'; object-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
             . "frame-ancestors 'self'; base-uri 'none'");
-        if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'pdf') {
-            // Chrome's PDF viewer will not render under default-src 'none'.
-            header("Content-Security-Policy: frame-ancestors 'self'");
+        if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'pdf'
+            && ($_GET['raw'] ?? '') !== '1') {
+            header("Content-Security-Policy: default-src 'none'; script-src 'self'; "
+                . "worker-src 'self' blob:; connect-src 'self'; img-src data: blob:; "
+                . "style-src 'unsafe-inline'; frame-ancestors 'self'");
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, private');
+            $rawUrl = urlFor(array('action' => 'preview', 'path' => $rel, 'raw' => '1'));
+            echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+                . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                . '<title>' . h(basename($abs)) . '</title><style>'
+                . 'html,body{margin:0;height:100%;background:#2a2a2e;color:#ececf1;'
+                . 'font:14px Inter,system-ui,sans-serif}'
+                . '.bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;'
+                . 'padding:8px 12px;background:#1a1a1f;z-index:2}'
+                . '.bar button{border:1px solid #444;border-radius:7px;background:#2a2a2e;'
+                . 'color:#ececf1;padding:5px 12px;cursor:pointer;font:inherit}'
+                . '#pages{padding:16px;display:flex;flex-direction:column;align-items:center;gap:16px}'
+                . '#pages canvas{max-width:100%;height:auto;background:#fff;'
+                . 'border-radius:4px;box-shadow:0 4px 24px rgba(0,0,0,.45)}'
+                . '#status{padding:24px;text-align:center;color:#b9b9c4}'
+                . '</style></head><body>'
+                . '<div class="bar"><strong>' . h(basename($abs)) . '</strong>'
+                . '<span id="pageInfo"></span><span style="flex:1"></span>'
+                . '<button id="zoomOut" type="button">-</button>'
+                . '<button id="zoomIn" type="button">+</button></div>'
+                . '<div id="status">Loading PDF...</div><div id="pages"></div>'
+                . '<script type="module">'
+                . 'import * as pdfjsLib from "./assets/pdf.min.mjs";'
+                . 'pdfjsLib.GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs";'
+                . 'const url = ' . json_encode($rawUrl) . ';'
+                . 'const pagesEl = document.getElementById("pages");'
+                . 'const statusEl = document.getElementById("status");'
+                . 'let pdf = null; let zoom = 1;'
+                . 'async function render() {'
+                . '  pagesEl.innerHTML = "";'
+                . '  const width = Math.min(pagesEl.clientWidth - 32, 1100);'
+                . '  for (let n = 1; n <= pdf.numPages; n++) {'
+                . '    const page = await pdf.getPage(n);'
+                . '    const base = page.getViewport({ scale: 1 });'
+                . '    const scale = (width / base.width) * zoom;'
+                . '    const viewport = page.getViewport({ scale });'
+                . '    const canvas = document.createElement("canvas");'
+                . '    const dpr = Math.min(window.devicePixelRatio || 1, 2);'
+                . '    canvas.width = Math.floor(viewport.width * dpr);'
+                . '    canvas.height = Math.floor(viewport.height * dpr);'
+                . '    canvas.style.width = Math.floor(viewport.width) + "px";'
+                . '    const ctx = canvas.getContext("2d");'
+                . '    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);'
+                . '    pagesEl.appendChild(canvas);'
+                . '    await page.render({ canvasContext: ctx, viewport }).promise;'
+                . '  }'
+                . '}'
+                . 'document.getElementById("zoomIn").addEventListener("click", () => { zoom = Math.min(zoom * 1.25, 4); render(); });'
+                . 'document.getElementById("zoomOut").addEventListener("click", () => { zoom = Math.max(zoom / 1.25, 0.4); render(); });'
+                . 'try {'
+                . '  pdf = await pdfjsLib.getDocument(url).promise;'
+                . '  document.getElementById("pageInfo").textContent = pdf.numPages + " page(s)";'
+                . '  statusEl.remove();'
+                . '  await render();'
+                . '} catch (err) {'
+                . '  statusEl.textContent = "Could not render this PDF. Use Download instead.";'
+                . '}'
+                . '</script></body></html>';
+            exit;
         }
 
         $previewExt = strtolower(pathinfo($abs, PATHINFO_EXTENSION));

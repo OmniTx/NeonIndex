@@ -107,6 +107,8 @@ via your host's file manager, then reload. First-run setup appears again.
 Anyone with filesystem access can do this, which is the correct trust level
 for shared hosting.
 
+PDF preview uses bundled [PDF.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0, see `assets/PDFJS-LICENSE`), so PDFs render even when the browser is set to download them.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

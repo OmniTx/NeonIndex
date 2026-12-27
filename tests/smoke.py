@@ -273,7 +273,7 @@ def main():
         status, headers, body = c.get({"action": "preview", "path": "doc.pdf"})
         check("pdf preview serves inline viewer", headers.get("Content-Type", "").startswith("application/pdf")
               and "inline" in headers.get("Content-Disposition", "")
-              and "object-src 'self'" in headers.get("Content-Security-Policy", ""))
+              and headers.get("Content-Security-Policy") == "frame-ancestors 'self'")
         status, headers, body = c.get({"action": "preview", "path": "doc.pdf", "raw": "1"})
         check("pdf raw is inline", headers.get("Content-Type", "").startswith("application/pdf")
               and "inline" in headers.get("Content-Disposition", ""))

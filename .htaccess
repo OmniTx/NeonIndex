@@ -1,0 +1,5 @@
+# SimpleFiles (Apache / LiteSpeed)
+Options -Indexes
+<FilesMatch "^(config\.php|login\.json)$">
+    Require all denied
+</FilesMatch>

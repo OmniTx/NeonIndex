@@ -1,0 +1,6 @@
+# Managed files must never execute as code.
+Options -Indexes -ExecCGI
+php_admin_flag engine off
+<FilesMatch "\.(php|php3|php4|php5|php7|php8|phps|phtml|phar|cgi|pl|py|rb|asp|aspx|jsp|jspx|shtml|shtm|sh|bash)$">
+    Require all denied
+</FilesMatch>

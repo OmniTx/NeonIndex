@@ -1,0 +1,7 @@
+# NeonIndex (Apache / LiteSpeed)
+Options -Indexes
+<FilesMatch "^(config\.php|login\.json)$">
+    Require all denied
+</FilesMatch>
+# Never serve version-control metadata if cloned inside a docroot.
+RedirectMatch 404 /\.git(/|$)

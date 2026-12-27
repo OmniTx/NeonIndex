@@ -5,3 +5,6 @@ Options -Indexes
 </FilesMatch>
 # Never serve version-control metadata if cloned inside a docroot.
 RedirectMatch 404 /\.git(/|$)
+# PDF.js modules: some hosts serve .mjs with a non-JavaScript MIME type,
+# which makes browsers refuse the ES module/worker import silently.
+AddType text/javascript .mjs

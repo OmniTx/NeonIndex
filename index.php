@@ -737,17 +737,40 @@ function renderMarkdown(string $markdown): string
     }, $markdown);
     $markdown = preg_replace('/<br\s*\/?>/i', "\n", $markdown);
     $markdown = preg_replace('/<hr\s*\/?>/i', "\n---\n", $markdown);
-    for ($level = 1; $level <= 6; $level++) {
-        $markdown = preg_replace('/<h' . $level . '\b[^>]*>(.*?)<\/h' . $level . '>/is',
-            "\n" . str_repeat('#', $level) . ' $1' . "\n", $markdown);
-    }
+    // Block tags with align="center" become :::center markers, with a stack
+    // so nested div/p/heading/center blocks close in the right place.
+    $alignStack = array();
+    $markdown = preg_replace_callback('/<(\/?)(p|div|h[1-6]|center)\b([^>]*)>/i',
+        static function ($m) use (&$alignStack) {
+            $closing = $m[1] === '/';
+            $tag = strtolower($m[2]);
+            if (!$closing) {
+                $centered = $tag === 'center'
+                    || preg_match('/\balign=["\']center["\']/i', $m[3]);
+                $alignStack[] = array($tag, $centered);
+                $out = $centered ? "\n:::center\n" : "\n";
+                if (preg_match('/^h([1-6])$/', $tag, $h)) {
+                    $out .= str_repeat('#', (int)$h[1]) . ' ';
+                }
+                return $out;
+            }
+            // Pop up to the matching open tag.
+            $out = "\n";
+            for ($i = count($alignStack) - 1; $i >= 0; $i--) {
+                $entry = array_pop($alignStack);
+                if ($entry[1]) {
+                    $out .= ":::\n";
+                }
+                if ($entry[0] === $tag) {
+                    break;
+                }
+            }
+            return $out;
+        }, $markdown);
     $markdown = preg_replace('/<(strong|b)\b[^>]*>(.*?)<\/\1>/is', '**$2**', $markdown);
     $markdown = preg_replace('/<(em|i)\b[^>]*>(.*?)<\/\1>/is', '*$2*', $markdown);
     $markdown = preg_replace('/<code\b[^>]*>(.*?)<\/code>/is', '`$1`', $markdown);
-    $markdown = preg_replace('/<(p|div|h[1-6])\b[^>]*\balign=["\']center["\'][^>]*>/i', "\n:::center\n", $markdown);
-    $markdown = preg_replace('/<center\b[^>]*>/i', "\n:::center\n", $markdown);
-    $markdown = preg_replace('/<\/?(p|div|span|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
-    $markdown = preg_replace('/<\/center>/i', "\n:::\n", $markdown);
+    $markdown = preg_replace('/<\/?(span|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
     $markdown = strip_tags($markdown);
 
     $lines = preg_split('/\r\n|\r|\n/', $markdown);

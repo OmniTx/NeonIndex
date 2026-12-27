@@ -772,6 +772,31 @@ function renderMarkdown(string $markdown): string
     $markdown = preg_replace('/<(em|i)\b[^>]*>(.*?)<\/\1>/is', '*$2*', $markdown);
     $markdown = preg_replace('/<code\b[^>]*>(.*?)<\/code>/is', '`$1`', $markdown);
     $markdown = preg_replace('/<\/?(span|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
+    // Preserve borderless layout tables (profile README two-column header).
+    $markdown = preg_replace_callback('/<(\/?)(table|tr|td|th)\b([^>]*)>/i',
+        static function ($m) {
+            $closing = $m[1] === '/';
+            $tag = strtolower($m[2]);
+            if ($closing) {
+                return "\n::: /" . $tag . "\n";
+            }
+            if ($tag === 'table' || $tag === 'tr') {
+                return "\n::: " . $tag . "\n";
+            }
+            $width = '';
+            if (preg_match('/\bwidth=["\']?([0-9]{1,4}%?)["\']?/i', $m[3], $a)) {
+                $width = $a[1];
+            }
+            $align = 'left';
+            if (preg_match('/\balign=["\']?(left|center|right)["\']?/i', $m[3], $a)) {
+                $align = strtolower($a[1]);
+            }
+            $valign = 'top';
+            if (preg_match('/\bvalign=["\']?(top|middle|center|bottom)["\']?/i', $m[3], $a)) {
+                $valign = strtolower($a[1]) === 'center' ? 'middle' : strtolower($a[1]);
+            }
+            return "\n::: " . $tag . ':' . $width . ':' . $align . ':' . $valign . "\n";
+        }, $markdown);
     $markdown = strip_tags($markdown);
 
     $lines = preg_split('/\r\n|\r|\n/', $markdown);
@@ -845,6 +870,21 @@ function renderMarkdown(string $markdown): string
         }
         if ($trimmed === '') {
             $flushAll();
+            continue;
+        }
+        if (preg_match('/^::: (table|tr|\/table|\/tr|\/td|\/th)$/', $trimmed, $m)) {
+            $flushAll();
+            $html[] = $m[1] === 'table' ? '<table class="layout">'
+                : ($m[1] === 'tr' ? '<tr>' : '</' . substr($m[1], 1) . '>');
+            continue;
+        }
+        if (preg_match('/^::: (td|th):([0-9]{0,4}%?):(left|center|right):(top|middle|bottom)$/', $trimmed, $m)) {
+            $flushAll();
+            $style = 'text-align:' . $m[3] . ';vertical-align:' . $m[4];
+            if ($m[2] !== '') {
+                $style .= ';width:' . $m[2] . (strpos($m[2], '%') === false ? 'px' : '');
+            }
+            $html[] = '<' . $m[1] . ' style="' . $style . '">';
             continue;
         }
         if ($trimmed === ':::center') {
@@ -1472,6 +1512,9 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
 .readme hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 .readme .md-table{overflow-x:auto}
 .readme table{width:100%}
+.readme table.layout{border-collapse:collapse}
+.readme table.layout td,.readme table.layout th{border:0;padding:6px 10px}
+@media(max-width:700px){.readme table.layout,.readme table.layout tr,.readme table.layout td{display:block;width:auto!important}}
 </style></head>'
                 . '<body><div class="wrap"><div class="card"><div class="readme">'
                 . renderMarkdown((string)file_get_contents($abs))

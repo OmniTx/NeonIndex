@@ -240,10 +240,12 @@ def main():
         # README renders on listing like original NeonIndex, script stripped
         with open(os.path.join(app, "files/README.md"), "w") as f:
             f.write("# Hello **World**\n\n![badge](https://example.com/badge.svg) "
-                    "[site](https://example.com)\n\n<script>alert(1)</script>\n\n- one\n- two\n")
+                    "[site](https://example.com)\n\n<script>alert(1)</script>\n\n- one\n- two\n\n"
+                    '<table><tr><td width="60%" align="left">Left</td>'
+                    '<td width="40%" align="center">Right</td></tr></table>\n')
         status, _, body = c.get()
         check("README card renders markdown", b"readme-card" in body and b"<strong>World</strong>" in body
-              and b"badge.svg" in body and b"<li>one</li>" in body)
+              and b"badge.svg" in body and b"<li>one</li>" in body and b'class="layout"' in body and b"width:60%" in body)
         check("README script stripped", b"<script>alert" not in body)
         status, headers, body = c.get({"action": "preview", "path": "README.md"})
         check("md preview renders html", b"<strong>World</strong>" in body

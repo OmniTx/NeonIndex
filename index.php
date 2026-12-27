@@ -702,13 +702,28 @@ function renderMarkdown(string $markdown): string
     $markdown = preg_replace('#<(script|style|iframe|object|embed|form|input)[^>]*/?>#is', '', $markdown);
 
     // Convert common raw HTML used in profile READMEs to Markdown first.
-    $markdown = preg_replace_callback('/<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*>/i', static function ($m) {
-        $alt = '';
-        if (preg_match('/\balt=["\']([^"\']*)["\']/i', $m[0], $a)) {
-            $alt = $a[1];
-        }
-        return '![' . $alt . '](' . html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') . ')';
-    }, $markdown);
+    $imgPlaceholders = array();
+    $markdown = preg_replace_callback('/<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*>/i',
+        static function ($m) use (&$imgPlaceholders) {
+            $url = mdSafeUrl(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), true);
+            if ($url === null) {
+                return '';
+            }
+            $alt = '';
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $m[0], $a)) {
+                $alt = $a[1];
+            }
+            $attrs = '';
+            foreach (array('width', 'height') as $attr) {
+                if (preg_match('/\b' . $attr . '=["\']?([0-9]{1,4}%?)["\']?/i', $m[0], $a)) {
+                    $attrs .= ' ' . $attr . '="' . h($a[1]) . '"';
+                }
+            }
+            $key = "\x01IMG" . count($imgPlaceholders) . "\x02";
+            $imgPlaceholders[$key] = '<img src="' . h($url) . '" alt="' . h($alt) . '"'
+                . $attrs . ' loading="lazy">';
+            return $key;
+        }, $markdown);
     $markdown = preg_replace_callback('/<a\b[^>]*\bhref=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is', static function ($m) {
         $label = trim(strip_tags($m[2]));
         if ($label === '') {
@@ -729,7 +744,10 @@ function renderMarkdown(string $markdown): string
     $markdown = preg_replace('/<(strong|b)\b[^>]*>(.*?)<\/\1>/is', '**$2**', $markdown);
     $markdown = preg_replace('/<(em|i)\b[^>]*>(.*?)<\/\1>/is', '*$2*', $markdown);
     $markdown = preg_replace('/<code\b[^>]*>(.*?)<\/code>/is', '`$1`', $markdown);
-    $markdown = preg_replace('/<\/?(p|div|span|center|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
+    $markdown = preg_replace('/<(p|div|h[1-6])\b[^>]*\balign=["\']center["\'][^>]*>/i', "\n:::center\n", $markdown);
+    $markdown = preg_replace('/<center\b[^>]*>/i', "\n:::center\n", $markdown);
+    $markdown = preg_replace('/<\/?(p|div|span|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
+    $markdown = preg_replace('/<\/center>/i', "\n:::\n", $markdown);
     $markdown = strip_tags($markdown);
 
     $lines = preg_split('/\r\n|\r|\n/', $markdown);
@@ -805,6 +823,16 @@ function renderMarkdown(string $markdown): string
             $flushAll();
             continue;
         }
+        if ($trimmed === ':::center') {
+            $flushAll();
+            $html[] = '<div style="text-align:center">';
+            continue;
+        }
+        if ($trimmed === ':::') {
+            $flushAll();
+            $html[] = '</div>';
+            continue;
+        }
         if (preg_match('/^(#{1,6})\s+(.+)$/', $trimmed, $m)) {
             $flushAll();
             $level = strlen($m[1]);
@@ -871,7 +899,7 @@ function renderMarkdown(string $markdown): string
         $html[] = '<pre><code>' . h(implode("\n", $codeLines)) . '</code></pre>';
     }
     $flushAll();
-    return implode("\n", $html);
+    return strtr(implode("\n", $html), $imgPlaceholders);
 }
 
 function readmeHtml(string $dirAbs)

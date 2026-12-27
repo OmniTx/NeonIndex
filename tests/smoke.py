@@ -113,7 +113,7 @@ def main():
             "password": PASSWORD, "confirm": PASSWORD, "public_browse": "1",
         })
         status, _, body = c.get()
-        check("setup creates admin and logs in", b"Upload files" in body)
+        check("setup creates admin and logs in", b'id="uploadPanel"' in body)
         check("config.php written", os.path.isfile(os.path.join(app, "data/config.php")))
         csrf = csrf_from(body)
 
@@ -303,7 +303,7 @@ def main():
         csrf = csrf_from(body)
         c.post({"action": "logout", "csrf": csrf})
         status, _, body = c.get()
-        check("public browse after logout", b"Docs" in body and b"Upload files" not in body)
+        check("public browse after logout", b"Docs" in body and b'id="uploadPanel"' not in body)
         anon = Client()
         status, _, _ = anon.get({"action": "download", "path": "Docs/renamed.txt"})
         check("public download allowed in public mode", status == 200)
@@ -311,11 +311,11 @@ def main():
         csrf = csrf_from(body)
         anon.post({"action": "login", "csrf": csrf, "password": "wrong-password", "dir": ""})
         _, _, body = anon.get()
-        check("wrong password rejected", b"Upload files" not in body)
+        check("wrong password rejected", b'id="uploadPanel"' not in body)
         csrf = csrf_from(body)
         anon.post({"action": "login", "csrf": csrf, "password": PASSWORD, "dir": ""})
         _, _, body = anon.get()
-        check("correct password logs in", b"Upload files" in body)
+        check("correct password logs in", b'id="uploadPanel"' in body)
 
         # Login lockout after repeated failures
         _, _, body = anon.get()
@@ -329,7 +329,7 @@ def main():
         csrf = csrf_from(body)
         anon.post({"action": "login", "csrf": csrf, "password": PASSWORD, "dir": ""})
         _, _, body = anon.get()
-        check("login locked after 5 failures", b"Upload files" not in body)
+        check("login locked after 5 failures", b'id="uploadPanel"' not in body)
     finally:
         server.terminate()
         shutil.rmtree(work, ignore_errors=True)

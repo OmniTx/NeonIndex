@@ -1241,6 +1241,23 @@ function allFolders(string $rootAbs, int $cap = 300): array
     return $folders;
 }
 
+function relativeTime(int $mtime): string
+{
+    if (!$mtime) return '';
+    $diff = time() - $mtime;
+    if ($diff < 60) return 'just now';
+    if ($diff < 3600) return floor($diff / 60) . 'm ago';
+    if ($diff < 86400) return floor($diff / 3600) . 'h ago';
+    if ($diff < 86400 * 30) return floor($diff / 86400) . 'd ago';
+    return date('Y-m-d', $mtime);
+}
+
+function folderCount(string $abs): int
+{
+    $items = @scandir($abs);
+    return $items === false ? 0 : max(0, count($items) - 2);
+}
+
 function iconFor(array $entry): string
 {
     if ($entry['dir']) {
@@ -1374,6 +1391,22 @@ hr{border:0;border-top:1px solid var(--border);margin:24px 0}
 .empty{padding:44px 20px;text-align:center;color:var(--text-2)}
 .empty .big{font-size:34px;margin-bottom:8px}
 @media(max-width:640px){th.size,td.size,th.date,td.date{display:none}td.actions{white-space:normal}.hero h2{font-size:22px}.toolbar input[type=search]{min-width:0;flex:1}}
+
+.hero-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.segmented{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--card)}
+.segmented a,.segmented button{border:0;border-radius:0;background:transparent;padding:7px 12px;font:inherit;font-size:12.5px;color:var(--text-2);cursor:pointer}
+.segmented a:hover{background:var(--card-hover);text-decoration:none}
+.segmented .active{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.bulk-bar{position:sticky;bottom:16px;z-index:15;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;margin-top:14px}
+.drag-overlay{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(94,106,210,.14);backdrop-filter:blur(2px);pointer-events:none}
+.drag-overlay.open{display:flex}
+.drag-overlay .box{border:2px dashed var(--accent);border-radius:16px;background:var(--card);padding:36px 48px;font-size:17px;font-weight:650;box-shadow:var(--shadow)}
+.preview-frame{width:100%;height:62vh;border:1px solid var(--border);border-radius:10px;background:#fff}
+.modal.wide{width:min(860px,100%)}
+.palette-list{display:flex;flex-direction:column;gap:4px;margin-top:14px;max-height:46vh;overflow:auto}
+.palette-list button{text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:8px;font:inherit;color:var(--text);cursor:pointer}
+.palette-list button:hover{background:var(--card-hover)}
+.kbd{font:11px ui-monospace,monospace;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--text-2);background:var(--card)}
 </style>
 <script nonce="<?= h($NONCE) ?>">
 (function(){try{var t=localStorage.getItem('sf-theme');if(t){document.documentElement.dataset.theme=t;}
@@ -1494,6 +1527,14 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <h2><?= h($dirRel === '' ? 'Files' : basename($dirRel)) ?></h2>
       <div class="sub"><?= count($entries) ?> item<?= count($entries) === 1 ? '' : 's' ?> · <?= h(humanSize($totalBytes)) ?><?= $search !== '' ? ' · search results' : '' ?></div>
     </div>
+    <?php if (isAdmin()): ?>
+    <div class="hero-actions" style="flex-basis:100%">
+      <button class="btn primary" type="button" id="heroUpload">⬆ Upload files</button>
+      <button class="btn" type="button" id="heroNewFolder">New folder</button>
+      <button class="btn" type="button" id="heroNewFile">New file</button>
+      <span class="muted" style="align-self:center"><span class="kbd">Ctrl</span> + <span class="kbd">K</span> quick actions · <span class="kbd">/</span> search</span>
+    </div>
+    <?php endif; ?>
     <div class="chips">
       <span class="chip"><?= !empty($config['public_browse']) ? 'Public read-only on' : 'Private' ?></span>
       <?php if (isAdmin()): ?><span class="chip"><strong>Admin</strong></span><?php endif; ?>
@@ -1521,10 +1562,11 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     </form>
     <span class="spacer"></span>
     <button class="btn small" type="button" id="viewToggle">Grid view</button>
-    <span class="muted">Sort:</span>
+    <span class="segmented" role="group" aria-label="Sort">
     <?php foreach (array('name', 'size', 'date') as $option): ?>
-      <a class="btn small" href="<?= h(urlFor(array('dir' => $dirRel, 'q' => $search, 'sort' => $option))) ?>"><?= h(ucfirst($option)) ?></a>
+      <a class="<?= $sort === $option ? 'active' : '' ?>" href="<?= h(urlFor(array('dir' => $dirRel, 'q' => $search, 'sort' => $option))) ?>"><?= h(ucfirst($option)) ?></a>
     <?php endforeach; ?>
+    </span>
     <?php if (!isAdmin()): ?>
       <details>
         <summary class="btn">Admin login</summary>
@@ -1568,21 +1610,21 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     </details>
   </details>
 
-  <details class="panel">
+  <details class="panel" id="newPanel">
     <summary>New folder / file</summary>
     <div class="row" style="margin-top:10px">
       <form method="post" class="row">
         <?= csrfField() ?>
         <input type="hidden" name="action" value="mkdir">
         <input type="hidden" name="dir" value="<?= h($dirRel) ?>">
-        <input type="text" name="name" required placeholder="Folder name">
+        <input type="text" name="name" id="newFolderName" required placeholder="Folder name">
         <button class="btn" type="submit">Create folder</button>
       </form>
       <form method="post" class="row">
         <?= csrfField() ?>
         <input type="hidden" name="action" value="create_file">
         <input type="hidden" name="dir" value="<?= h($dirRel) ?>">
-        <input type="text" name="name" required placeholder="file.txt">
+        <input type="text" name="name" id="newFileName" required placeholder="file.txt">
         <button class="btn" type="submit">Create file</button>
       </form>
     </div>
@@ -1618,7 +1660,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
             <?php if ($entry['dir']): ?>
               <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php else: ?>
-              <a class="file-name" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+              <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php endif; ?>
             <?php if ($entry['link']): ?><span class="muted">(link)</span><?php endif; ?>
             <?php if ($search !== ''): ?><div class="muted"><?= h(parentRel($entry['rel']) ?: '/') ?></div><?php endif; ?>
@@ -1626,7 +1668,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
             </div>
           </td>
           <td class="size muted"><?= $entry['dir'] ? '—' : h(humanSize($entry['size'])) ?></td>
-          <td class="date muted"><?= $entry['mtime'] ? h(date('Y-m-d H:i', $entry['mtime'])) : '' ?></td>
+          <td class="date muted" title="<?= $entry['mtime'] ? h(date('Y-m-d H:i', $entry['mtime'])) : '' ?>"><?= h(relativeTime($entry['mtime'])) ?></td>
           <td class="actions">
             <?php if (!$entry['dir']): ?>
               <a class="btn small" href="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>">Download</a>
@@ -1649,6 +1691,9 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <?php if (!$entries): ?>
         <tr><td colspan="5"><div class="empty"><div class="big">📂</div>
           <?= $search !== '' ? 'Nothing matches that search.' : 'This folder is empty.' ?>
+          <?php if (isAdmin() && $search === ''): ?>
+            <div style="margin-top:14px"><button class="btn primary" type="button" data-open-upload>Upload your first file</button></div>
+          <?php endif; ?>
         </div></td></tr>
       <?php endif; ?>
       </tbody>
@@ -1662,9 +1707,9 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
           <?php if ($entry['dir']): ?>
             <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
           <?php else: ?>
-            <a class="file-name" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
           <?php endif; ?>
-          <span class="muted"><?= $entry['dir'] ? 'Folder' : h(humanSize($entry['size'])) ?></span>
+          <span class="muted"><?= $entry['dir'] ? 'Folder' : h(humanSize($entry['size'])) ?> · <?= h(relativeTime($entry['mtime'])) ?></span>
           <span class="actions">
             <?php if (!$entry['dir']): ?>
               <a class="btn small" href="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>">Download</a>
@@ -1681,7 +1726,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     <input type="hidden" name="path" value="">
     <input type="hidden" name="action" id="bulkAction" value="">
     <?php if (isAdmin() && $entries): ?>
-      <div class="toolbar" style="margin-top:12px">
+      <div class="toolbar bulk-bar">
         <span class="muted" id="selectedCount">Selected: 0</span>
         <button class="btn danger" type="button" id="bulkDelete">Delete</button>
         <select name="dest" aria-label="Move destination">
@@ -1720,6 +1765,25 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     </div>
   </div>
 </div>
+
+<div class="modal-backdrop" id="previewBackdrop" role="dialog" aria-modal="true">
+  <div class="modal wide">
+    <h3 id="previewTitle">Preview</h3>
+    <iframe class="preview-frame" id="previewFrame" title="File preview"></iframe>
+    <div class="row">
+      <a class="btn" id="previewDownload" href="#">Download</a>
+      <button class="btn primary" type="button" id="previewClose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="paletteBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h3>Quick actions</h3>
+    <input type="text" id="paletteInput" placeholder="Type to filter actions and files" style="width:100%">
+    <div class="palette-list" id="paletteList"></div>
+  </div>
+</div>
+<div class="drag-overlay" id="dragOverlay"><div class="box">Drop files to upload</div></div>
 <p class="muted" style="margin-top:24px">SimpleFiles <?= h(SF_VERSION) ?></p>
 </div>
 
@@ -1856,6 +1920,144 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       window.location = window.location.pathname + '?' + params.toString();
     });
   }
+
+
+  function openUploadPanel() {
+    var panel = document.getElementById('uploadPanel');
+    if (panel) { panel.open = true; panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  var heroUpload = document.getElementById('heroUpload');
+  if (heroUpload) heroUpload.addEventListener('click', openUploadPanel);
+  document.querySelectorAll('[data-open-upload]').forEach(function (btn) {
+    btn.addEventListener('click', openUploadPanel);
+  });
+  function openNewPanel(inputId) {
+    var panel = document.getElementById('newPanel');
+    if (panel) {
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var input = document.getElementById(inputId);
+      if (input) setTimeout(function () { input.focus(); }, 250);
+    }
+  }
+  var heroNewFolder = document.getElementById('heroNewFolder');
+  if (heroNewFolder) heroNewFolder.addEventListener('click', function () { openNewPanel('newFolderName'); });
+  var heroNewFile = document.getElementById('heroNewFile');
+  if (heroNewFile) heroNewFile.addEventListener('click', function () { openNewPanel('newFileName'); });
+
+  // Preview modal
+  var previewBackdrop = document.getElementById('previewBackdrop');
+  var previewFrame = document.getElementById('previewFrame');
+  document.querySelectorAll('[data-preview]').forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      document.getElementById('previewTitle').textContent = link.dataset.name;
+      document.getElementById('previewDownload').href = link.dataset.download;
+      previewFrame.src = link.dataset.preview;
+      previewBackdrop.classList.add('open');
+    });
+  });
+  function closePreview() {
+    previewBackdrop.classList.remove('open');
+    previewFrame.src = 'about:blank';
+  }
+  document.getElementById('previewClose').addEventListener('click', closePreview);
+  previewBackdrop.addEventListener('click', function (e) { if (e.target === previewBackdrop) closePreview(); });
+
+  // Drag anywhere to upload (admin only: upload panel exists)
+  var dragOverlay = document.getElementById('dragOverlay');
+  var dragDepth = 0;
+  if (document.getElementById('uploadPanel')) {
+    window.addEventListener('dragenter', function (e) {
+      e.preventDefault();
+      dragDepth++;
+      dragOverlay.classList.add('open');
+    });
+    window.addEventListener('dragleave', function (e) {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dragOverlay.classList.remove('open');
+    });
+    window.addEventListener('dragover', function (e) { e.preventDefault(); });
+    window.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dragDepth = 0;
+      dragOverlay.classList.remove('open');
+      var input = document.getElementById('chunkFiles');
+      if (input && e.dataTransfer && e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        openUploadPanel();
+        document.getElementById('uploadStatus').textContent =
+          e.dataTransfer.files.length + ' file(s) ready. Click Upload.';
+      }
+    });
+  }
+
+  // Command palette (Ctrl/Cmd+K)
+  var paletteBackdrop = document.getElementById('paletteBackdrop');
+  var paletteInput = document.getElementById('paletteInput');
+  var paletteList = document.getElementById('paletteList');
+  var paletteItems = [];
+  if (document.getElementById('uploadPanel')) {
+    paletteItems.push({ label: 'Upload files', run: openUploadPanel });
+    paletteItems.push({ label: 'New folder', run: function () { openNewPanel('newFolderName'); } });
+    paletteItems.push({ label: 'New file', run: function () { openNewPanel('newFileName'); } });
+    paletteItems.push({ label: 'Settings', run: function () { window.location = window.location.pathname + '?settings=1'; } });
+  }
+  paletteItems.push({ label: 'Toggle theme', run: function () { document.getElementById('themeToggle').click(); } });
+  paletteItems.push({ label: 'Go to root folder', run: function () { window.location = window.location.pathname; } });
+  document.querySelectorAll('.file-name').forEach(function (link) {
+    paletteItems.push({ label: 'Open ' + link.textContent.trim(), run: function () { link.click(); } });
+  });
+  function renderPalette(filter) {
+    paletteList.innerHTML = '';
+    paletteItems.filter(function (item) {
+      return item.label.toLowerCase().indexOf(filter.toLowerCase()) !== -1;
+    }).slice(0, 12).forEach(function (item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = item.label;
+      btn.addEventListener('click', function () {
+        paletteBackdrop.classList.remove('open');
+        item.run();
+      });
+      paletteList.appendChild(btn);
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      paletteBackdrop.classList.add('open');
+      paletteInput.value = '';
+      renderPalette('');
+      paletteInput.focus();
+    }
+    if (e.key === 'Escape') {
+      paletteBackdrop.classList.remove('open');
+      closePreview();
+    }
+  });
+  paletteInput.addEventListener('input', function () { renderPalette(paletteInput.value); });
+  paletteBackdrop.addEventListener('click', function (e) {
+    if (e.target === paletteBackdrop) paletteBackdrop.classList.remove('open');
+  });
+
+  // Loading state on form submits
+  document.querySelectorAll('form').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var btn = form.querySelector('button[type=submit].primary, button.primary');
+      if (btn && !btn.disabled) {
+        btn.disabled = true;
+        btn.dataset.label = btn.textContent;
+        btn.textContent = 'Working…';
+        setTimeout(function () {
+          btn.disabled = false;
+          btn.textContent = btn.dataset.label;
+        }, 8000);
+      }
+    });
+  });
 
   var startBtn = document.getElementById('startUpload');
   var dropZone = document.getElementById('dropZone');

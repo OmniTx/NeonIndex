@@ -22,7 +22,7 @@ import zipfile
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 18099
 BASE = f"http://127.0.0.1:{PORT}/index.php"
-PASSWORD = "test-password-123"
+PASSWORD = "test1234"
 
 passed = []
 failed = []

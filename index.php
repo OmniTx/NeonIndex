@@ -642,8 +642,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($needsSetup && $action === 'setup') {
         $password = (string)($_POST['password'] ?? '');
         $confirm = (string)($_POST['confirm'] ?? '');
-        if (strlen($password) < 10) {
-            flash('Use a password of at least 10 characters.', 'error');
+        if (strlen($password) < 8) {
+            flash('Use a password of at least 8 characters.', 'error');
         } elseif (!hash_equals($password, $confirm)) {
             flash('Passwords do not match.', 'error');
         } else {
@@ -1063,8 +1063,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $confirm = (string)($_POST['confirm'] ?? '');
         if (!password_verify($current, (string)$config['password_hash'])) {
             flash('Current password is wrong.', 'error');
-        } elseif (strlen($new) < 10) {
-            flash('Use a password of at least 10 characters.', 'error');
+        } elseif (strlen($new) < 8) {
+            flash('Use a password of at least 8 characters.', 'error');
         } elseif (!hash_equals($new, $confirm)) {
             flash('New passwords do not match.', 'error');
         } else {
@@ -1371,7 +1371,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <input type="hidden" name="action" value="setup">
       <label for="title">Site title</label>
       <input id="title" type="text" name="title" value="SimpleFiles" style="width:100%">
-      <label for="password">Admin password (10+ characters)</label>
+      <label for="password">Admin password (8+ characters)</label>
       <input id="password" type="password" name="password" required autocomplete="new-password" style="width:100%">
       <label for="confirm">Confirm password</label>
       <input id="confirm" type="password" name="confirm" required autocomplete="new-password" style="width:100%">
@@ -1417,7 +1417,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <input type="hidden" name="action" value="change_password">
       <label for="current">Current password</label>
       <input id="current" type="password" name="current" required autocomplete="current-password" style="width:100%">
-      <label for="new">New password (10+ characters)</label>
+      <label for="new">New password (8+ characters)</label>
       <input id="new" type="password" name="new" required autocomplete="new-password" style="width:100%">
       <label for="confirm2">Confirm new password</label>
       <input id="confirm2" type="password" name="confirm" required autocomplete="new-password" style="width:100%">

@@ -267,6 +267,15 @@ def main():
         check("zip name has no preview modal", b'data-preview="/index.php?action=preview&amp;path=blob.zip"' not in body
               and b'title="Download blob.zip"' in body)
 
+
+        with open(os.path.join(app, "files/doc.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4 test")
+        status, headers, body = c.get({"action": "preview", "path": "doc.pdf"})
+        check("pdf preview embeds viewer", b"<embed" in body and b"application/pdf" in body)
+        status, headers, body = c.get({"action": "preview", "path": "doc.pdf", "raw": "1"})
+        check("pdf raw is inline", headers.get("Content-Type", "").startswith("application/pdf")
+              and "inline" in headers.get("Content-Disposition", ""))
+
         # Extended checks
         _, _, body = c.get()
         csrf = csrf_from(body)

@@ -1493,16 +1493,18 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         // only, overriding the global deny headers.
         header('X-Frame-Options: SAMEORIGIN');
         header("Content-Security-Policy: default-src 'none'; img-src 'self' data: https:; "
-            . "media-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
+            . "media-src 'self'; object-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
             . "frame-ancestors 'self'; base-uri 'none'");
 
         $previewExt = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
         $isRaw = ($_GET['raw'] ?? '') === '1';
-        if (!$isRaw && $previewExt !== 'md' && $previewExt !== 'pdf') {
+        if (!$isRaw && $previewExt !== 'md') {
             $rawUrl = urlFor(array('action' => 'preview', 'path' => $rel, 'raw' => '1'));
             $mediaHtml = null;
             if (in_array($previewExt, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif'), true)) {
                 $mediaHtml = '<img src="' . h($rawUrl) . '" alt="' . h(basename($abs)) . '">';
+            } elseif ($previewExt === 'pdf') {
+                $mediaHtml = '<embed src="' . h($rawUrl) . '" type="application/pdf">';
             } elseif (in_array($previewExt, array('mp4', 'webm', 'mov'), true)) {
                 $mediaHtml = '<video src="' . h($rawUrl) . '" controls></video>';
             } elseif (in_array($previewExt, array('mp3', 'ogg', 'wav', 'm4a', 'flac'), true)) {
@@ -1519,6 +1521,7 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
                     . 'html,body{height:100%;margin:0;background:#111114}'
                     . 'body{display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}'
                     . 'img,video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px}'
+                    . 'embed{width:100%;height:100%;border:0;border-radius:8px;background:#fff}'
                     . 'audio{width:min(560px,100%)}'
                     . 'pre{max-width:100%;max-height:100%;overflow:auto;margin:0;padding:18px;box-sizing:border-box;'
                     . 'background:#1a1a1f;color:#ececf1;border-radius:10px;font:13.5px/1.6 ui-monospace,Consolas,monospace;'

@@ -1488,7 +1488,6 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   <?php
     $totalBytes = 0;
     foreach ($entries as $e) { $totalBytes += (int)($e['size'] ?? 0); }
-    $usedPct = ($freeSpace !== false && $totalSpace) ? max(0, min(100, round(100 - ($freeSpace / $totalSpace * 100)))) : null;
   ?>
   <div class="hero">
     <div>
@@ -1511,9 +1510,6 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     }
     ?>
     <span class="spacer"></span>
-    <?php if ($freeSpace !== false && $totalSpace): ?>
-      <span class="muted"><?= h(humanSize($freeSpace)) ?> free of <?= h(humanSize($totalSpace)) ?></span>
-    <?php endif; ?>
   </nav>
 
   <div class="toolbar">

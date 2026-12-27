@@ -1,4 +1,4 @@
-# SimpleFiles
+# NeonIndex
 
 A small PHP file manager that works on most hosting. One PHP file, no
 database, no Composer, no CDN, no build step.
@@ -72,7 +72,7 @@ Settings live in the admin Settings page. For advanced setups, edit
 ```php
 <?php
 return array(
-    'title' => 'SimpleFiles',
+    'title' => 'NeonIndex',
     'password_hash' => '$2y$10$...',
     'public_browse' => false,
     'max_upload_mb' => 512,       // 0 = server limit only
@@ -98,7 +98,7 @@ location ^~ /files/ {
 }
 ```
 
-Adjust the paths if SimpleFiles lives in a subfolder.
+Adjust the paths if NeonIndex lives in a subfolder.
 
 ## Forgot the password?
 

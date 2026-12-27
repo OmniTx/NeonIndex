@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test SimpleFiles with PHP's built-in server.
+"""Smoke test NeonIndex with PHP's built-in server.
 
 Usage: python3 tests/smoke.py [path-to-index.php]
 Copies the app to a temp dir, runs setup/login/upload/download/zip flows,
@@ -84,7 +84,7 @@ def csrf_from(html):
 
 
 def main():
-    work = tempfile.mkdtemp(prefix="simplefiles-test-")
+    work = tempfile.mkdtemp(prefix="neonindex-test-")
     app = os.path.join(work, "app")
     shutil.copytree(SRC, app, ignore=shutil.ignore_patterns("tests", "ANALYSIS.md", "*.zip"))
     # Fresh state: no config, empty files root.

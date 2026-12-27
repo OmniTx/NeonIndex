@@ -65,7 +65,7 @@ Google Fonts from CDNs.
 - `.gitignore` is a generic Python/Node template; no tests, no CI except a
   release workflow.
 
-## Design decisions for the rewrite (SimpleFiles)
+## Design decisions for the rewrite (NeonIndex)
 
 Keep the proven core, drop the rest:
 

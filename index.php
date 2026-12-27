@@ -1,6 +1,6 @@
 <?php
 /**
- * SimpleFiles - a small PHP file manager that works on most hosting.
+ * NeonIndex - a small PHP file manager that works on most hosting.
  *
  * One file, no database, no Composer, no CDN. PHP 7.4+.
  * ZipArchive is optional: folder ZIP download and ZIP extraction appear
@@ -15,10 +15,10 @@
 
 if (PHP_VERSION_ID < 70400) {
     http_response_code(500);
-    exit('SimpleFiles needs PHP 7.4 or newer. This server runs PHP ' . PHP_VERSION . '.');
+    exit('NeonIndex needs PHP 7.4 or newer. This server runs PHP ' . PHP_VERSION . '.');
 }
 
-define('SF_VERSION', '1.0.0');
+define('SF_VERSION', '3.0.0');
 define('SF_ROOT', __DIR__);
 define('SF_DATA', SF_ROOT . DIRECTORY_SEPARATOR . 'data');
 define('SF_CONFIG_FILE', SF_DATA . DIRECTORY_SEPARATOR . 'config.php');
@@ -144,7 +144,7 @@ function isPreviewable(string $name): bool
 function defaultConfig(): array
 {
     return array(
-        'title' => 'SimpleFiles',
+        'title' => 'NeonIndex',
         'password_hash' => '',
         'public_browse' => false,
         'max_upload_mb' => 512,
@@ -171,7 +171,7 @@ function saveConfig(array $config): bool
     if (!ensureDir(SF_DATA)) {
         return false;
     }
-    $content = "<?php\n// SimpleFiles configuration. Direct web access runs this file and prints nothing.\nreturn "
+    $content = "<?php\n// NeonIndex configuration. Direct web access runs this file and prints nothing.\nreturn "
         . var_export($config, true) . ";\n";
     $tmp = SF_CONFIG_FILE . '.tmp-' . bin2hex(random_bytes(4));
     if (@file_put_contents($tmp, $content, LOCK_EX) === false) {
@@ -199,7 +199,7 @@ ensureDir($FILES_ROOT);
 $ROOT_REAL = realpath($FILES_ROOT);
 if ($ROOT_REAL === false) {
     http_response_code(500);
-    exit('SimpleFiles cannot create or read its files directory. Check folder permissions.');
+    exit('NeonIndex cannot create or read its files directory. Check folder permissions.');
 }
 
 /* -------------------------------------------------------------------- paths */
@@ -1011,7 +1011,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Passwords do not match.', 'error');
         } else {
             $config['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
-            $config['title'] = trim((string)($_POST['title'] ?? 'SimpleFiles')) ?: 'SimpleFiles';
+            $config['title'] = trim((string)($_POST['title'] ?? 'NeonIndex')) ?: 'NeonIndex';
             $config['public_browse'] = !empty($_POST['public_browse']);
             if (saveConfig($config)) {
                 session_regenerate_id(true);
@@ -1161,7 +1161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             deleteRecursive($chunkDir);
             $fail('A file with that name already exists.', 409);
         }
-        $tmpFinal = $targetDir . DIRECTORY_SEPARATOR . '.simplefiles-' . bin2hex(random_bytes(6)) . '.tmp';
+        $tmpFinal = $targetDir . DIRECTORY_SEPARATOR . '.neonindex-' . bin2hex(random_bytes(6)) . '.tmp';
         $out = @fopen($tmpFinal, 'wb');
         if ($out === false) {
             $fail('Target folder is not writable.', 500);
@@ -1411,7 +1411,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'settings') {
-        $config['title'] = trim((string)($_POST['title'] ?? 'SimpleFiles')) ?: 'SimpleFiles';
+        $config['title'] = trim((string)($_POST['title'] ?? 'NeonIndex')) ?: 'NeonIndex';
         $config['public_browse'] = !empty($_POST['public_browse']);
         $config['allow_executable'] = !empty($_POST['allow_executable']);
         $config['max_upload_mb'] = max(0, (int)($_POST['max_upload_mb'] ?? 512));
@@ -1799,7 +1799,7 @@ header('Cache-Control: no-store, private');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($config['title']) ?></title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="SimpleFiles file manager">
+<meta name="description" content="NeonIndex file manager">
 <style nonce="<?= h($NONCE) ?>">
 /* Modern SaaS theme (Linear/Vercel-style): neutral surfaces, one indigo
    accent, soft borders, rounded cards. No webfont or CDN downloads. */
@@ -1935,7 +1935,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
 <body>
 <div class="wrap">
 <header class="top">
-  <h1><span class="logo">S</span><?= h($config['title']) ?></h1>
+  <h1><span class="logo">N</span><?= h($config['title']) ?></h1>
   <?php if (isAdmin()): ?>
     <a class="btn" href="<?= h(urlFor(array())) ?>">Files</a>
     <a class="btn" href="<?= h(urlFor(array('settings' => 1))) ?>">Settings</a>
@@ -1959,7 +1959,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <?= csrfField() ?>
       <input type="hidden" name="action" value="setup">
       <label for="title">Site title</label>
-      <input id="title" type="text" name="title" value="SimpleFiles" style="width:100%">
+      <input id="title" type="text" name="title" value="NeonIndex" style="width:100%">
       <label for="password">Admin password (8+ characters)</label>
       <input id="password" type="password" name="password" required autocomplete="new-password" style="width:100%">
       <label for="confirm">Confirm password</label>
@@ -2018,7 +2018,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <input id="confirm2" type="password" name="confirm" required autocomplete="new-password" style="width:100%">
       <p><button class="btn primary" type="submit">Change password</button></p>
     </form>
-    <p class="muted">SimpleFiles <?= h(SF_VERSION) ?> · PHP <?= h(PHP_VERSION) ?> ·
+    <p class="muted">NeonIndex <?= h(SF_VERSION) ?> · PHP <?= h(PHP_VERSION) ?> ·
       ZIP <?= $zipAvailable ? 'available' : 'not available (ZipArchive missing)' ?> ·
       Files root: <code><?= h($ROOT_REAL) ?></code></p>
   </div>
@@ -2333,7 +2333,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   </section>
   <?php endif; ?>
 
-<p class="muted" style="margin-top:24px">SimpleFiles <?= h(SF_VERSION) ?></p>
+<p class="muted" style="margin-top:24px">NeonIndex <?= h(SF_VERSION) ?></p>
 </div>
 
 <script nonce="<?= h($NONCE) ?>">

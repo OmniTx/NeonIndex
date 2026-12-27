@@ -193,7 +193,30 @@ class UploadService
         }
 
         $zipName = basename($folderPath) . '.zip';
+
+        // Self-heal orphans from interrupted downloads: sweep stale zip temp files.
+        foreach (glob(sys_get_temp_dir() . '/zip_*') ?: [] as $staleZip) {
+            if (is_file($staleZip) && filemtime($staleZip) < time() - 7200) {
+                @unlink($staleZip);
+            }
+        }
+
+        ignore_user_abort(true);
+
         $tempZip = tempnam(sys_get_temp_dir(), 'zip_');
+
+        if ($tempZip !== false) {
+            register_shutdown_function(static function () use ($tempZip): void {
+                if (is_file($tempZip)) {
+                    @unlink($tempZip);
+                }
+                foreach (glob($tempZip . '.*.part') ?: [] as $partFile) {
+                    if (is_file($partFile)) {
+                        @unlink($partFile);
+                    }
+                }
+            });
+        }
 
         $zip = new \ZipArchive();
         if ($zip->open($tempZip, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {

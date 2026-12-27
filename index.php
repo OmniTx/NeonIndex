@@ -1175,6 +1175,11 @@ function listEntries(string $dirAbs, string $dirRel, string $search, bool $admin
         if (!$admin && $name !== '' && $name[0] === '.') {
             return;
         }
+        // Shipped guard files in the root are plumbing, not user files.
+        if (strpos($rel, '/') === false
+            && in_array(strtolower($name), array('.htaccess', 'web.config', 'index.html'), true)) {
+            return;
+        }
         $isDir = is_dir($abs) && !is_link($abs);
         $entries[] = array(
             'name' => $name,
@@ -1289,6 +1294,7 @@ header('Cache-Control: no-store, private');
 :root{--bg:#f7f7f8;--card:#ffffff;--card-hover:#f4f4f6;--field:#ffffff;--text:#101014;--text-2:#5c5c66;--text-3:#8a8a94;--border:#e6e6eb;--border-strong:#d4d4dc;--accent:#5e6ad2;--accent-hover:#4c58c4;--accent-soft:#eef0fd;--danger:#dc2626;--danger-soft:#fef2f2;--success:#16a34a;--success-soft:#f0fdf4;--shadow:0 1px 2px rgba(16,16,20,.05),0 8px 24px -12px rgba(16,16,20,.12);--radius:12px}
 html[data-theme="dark"]{--bg:#0b0b0f;--card:#14141a;--card-hover:#1b1b22;--field:#1b1b22;--text:#f4f4f5;--text-2:#b6b6c0;--text-3:#7d7d88;--border:#23232c;--border-strong:#32323e;--accent:#7c86e8;--accent-hover:#98a1ee;--accent-soft:#1e2038;--danger:#f87171;--danger-soft:#2a1517;--success:#4ade80;--success-soft:#12241a;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -12px rgba(0,0,0,.6)}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -1488,10 +1494,8 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     <div>
       <h2><?= h($dirRel === '' ? 'Files' : basename($dirRel)) ?></h2>
       <div class="sub"><?= count($entries) ?> item<?= count($entries) === 1 ? '' : 's' ?> · <?= h(humanSize($totalBytes)) ?><?= $search !== '' ? ' · search results' : '' ?></div>
-      <?php if ($usedPct !== null): ?><div class="storage" title="<?= h($usedPct) ?>% of disk used"><i style="width:<?= h($usedPct) ?>%"></i></div><?php endif; ?>
     </div>
     <div class="chips">
-      <?php if ($freeSpace !== false && $totalSpace): ?><span class="chip"><strong><?= h(humanSize($freeSpace)) ?></strong> free</span><?php endif; ?>
       <span class="chip"><?= !empty($config['public_browse']) ? 'Public read-only on' : 'Private' ?></span>
       <?php if (isAdmin()): ?><span class="chip"><strong>Admin</strong></span><?php endif; ?>
     </div>

@@ -250,6 +250,8 @@ def main():
         status, headers, body = c.get({"action": "preview", "path": "README.md"})
         check("md preview renders html", b"<strong>World</strong>" in body
               and "text/html" in headers.get("Content-Type", ""))
+        check("preview allows same-origin framing", headers.get("X-Frame-Options") == "SAMEORIGIN"
+              and "frame-ancestors 'self'" in headers.get("Content-Security-Policy", ""))
 
         # Extended checks
         _, _, body = c.get()

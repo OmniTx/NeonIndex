@@ -1480,6 +1480,12 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         exit('File not found.');
     }
     if ($getAction === 'preview') {
+        // Preview renders in our own modal iframe: allow same-origin framing
+        // only, overriding the global deny headers.
+        header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self' data: https:; "
+            . "media-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
+            . "frame-ancestors 'self'; base-uri 'none'");
         if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'md'
             && filesize($abs) <= 512 * 1024) {
             header('Content-Type: text/html; charset=utf-8');

@@ -7,6 +7,6 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/ajkerpro/files.ajkerproducts.com/simplefiles-test
     - /bin/mkdir -p $DEPLOYPATH/files $DEPLOYPATH/data
-    - /bin/cp index.php .htaccess web.config README.md LICENSE $DEPLOYPATH/
+    - /bin/cp index.php favicon.svg .htaccess web.config README.md LICENSE $DEPLOYPATH/
     - /bin/cp -n files/.htaccess files/web.config files/index.html $DEPLOYPATH/files/
     - /bin/cp -n data/.htaccess data/web.config data/index.html $DEPLOYPATH/data/

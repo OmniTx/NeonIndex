@@ -1281,62 +1281,93 @@ header('Cache-Control: no-store, private');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($config['title']) ?></title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="SimpleFiles file manager">
 <style nonce="<?= h($NONCE) ?>">
-/* IBM Carbon Design System tokens: Gray 10 (light) / Gray 100 (dark).
-   No webfont download; IBM Plex Sans is used when locally available. */
-:root{--bg:#f4f4f4;--layer:#ffffff;--layer-hover:#e8e8e8;--field:#f4f4f4;--text:#161616;--text-secondary:#525252;--text-helper:#6f6f6f;--border:#e0e0e0;--border-strong:#8d8d8d;--interactive:#0f62fe;--interactive-hover:#0353e9;--button-secondary:#393939;--button-secondary-hover:#4c4c4c;--danger:#da1e28;--danger-hover:#ba1b23;--success:#198038;--focus:#0f62fe;--header:#161616;--header-text:#f4f4f4}
-html[data-theme="dark"]{--bg:#161616;--layer:#262626;--layer-hover:#333333;--field:#262626;--text:#f4f4f4;--text-secondary:#c6c6c6;--text-helper:#a8a8a8;--border:#393939;--border-strong:#6f6f6f;--interactive:#78a9ff;--interactive-hover:#a6c8ff;--button-secondary:#6f6f6f;--button-secondary-hover:#5e5e5e;--danger:#ff8389;--danger-hover:#ffb3b8;--success:#42be65;--focus:#ffffff;--header:#161616;--header-text:#f4f4f4}
+/* Modern SaaS theme (Linear/Vercel-style): neutral surfaces, one indigo
+   accent, soft borders, rounded cards. No webfont or CDN downloads. */
+:root{--bg:#f7f7f8;--card:#ffffff;--card-hover:#f4f4f6;--field:#ffffff;--text:#101014;--text-2:#5c5c66;--text-3:#8a8a94;--border:#e6e6eb;--border-strong:#d4d4dc;--accent:#5e6ad2;--accent-hover:#4c58c4;--accent-soft:#eef0fd;--danger:#dc2626;--danger-soft:#fef2f2;--success:#16a34a;--success-soft:#f0fdf4;--shadow:0 1px 2px rgba(16,16,20,.05),0 8px 24px -12px rgba(16,16,20,.12);--radius:12px}
+html[data-theme="dark"]{--bg:#0b0b0f;--card:#14141a;--card-hover:#1b1b22;--field:#1b1b22;--text:#f4f4f5;--text-2:#b6b6c0;--text-3:#7d7d88;--border:#23232c;--border-strong:#32323e;--accent:#7c86e8;--accent-hover:#98a1ee;--accent-soft:#1e2038;--danger:#f87171;--danger-soft:#2a1517;--success:#4ade80;--success-soft:#12241a;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -12px rgba(0,0,0,.6)}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.43 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);letter-spacing:.16px}
-a{color:var(--interactive);text-decoration:none}
+body{margin:0;font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.wrap{max-width:1152px;margin:0 auto;padding:0 16px 64px}
-header.top{display:flex;align-items:center;gap:0;flex-wrap:wrap;background:var(--header);color:var(--header-text);margin:0 -16px 24px;padding:0 16px;min-height:48px}
-header.top h1{font-size:14px;font-weight:600;margin:0;flex:1;padding:14px 0}
-header.top .btn{background:transparent;border:0;color:var(--header-text);padding:14px 16px}
-header.top .btn:hover{background:#353535;text-decoration:none}
-.card{background:var(--layer);border:1px solid var(--border);padding:24px}
-.flash{padding:12px 16px;margin-bottom:16px;border-left:3px solid var(--success);background:var(--layer);color:var(--text)}
-.flash.error{border-left-color:var(--danger)}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:11px 16px;border:1px solid transparent;background:var(--button-secondary);color:#fff;cursor:pointer;font:inherit;font-size:14px;border-radius:0}
-.btn:hover{background:var(--button-secondary-hover);text-decoration:none}
-.btn.primary{background:#0f62fe;color:#fff}
-.btn.primary:hover{background:var(--interactive-hover)}
-html[data-theme="dark"] .btn.primary:hover{background:#0353e9}
-.btn.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
-.btn.danger:hover{background:var(--danger);color:#fff}
-.btn.small{min-height:32px;padding:6px 12px;font-size:13px}
-td.actions .btn{background:transparent;color:var(--interactive);border:0;padding:6px 8px;min-height:32px}
-td.actions .btn:hover{background:var(--layer-hover);text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 64px}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 -20px 28px;padding:12px 20px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+header.top h1{font-size:15px;font-weight:650;margin:0;flex:1;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#5e6ad2,#8b5cf6);color:#fff;font-size:13px;font-weight:700;box-shadow:var(--shadow)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+.flash{position:fixed;top:68px;right:20px;z-index:50;max-width:min(420px,90vw);padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);box-shadow:var(--shadow);transition:opacity .3s,transform .3s}
+.flash.error{border-color:var(--danger);background:var(--danger-soft)}
+.flash.hide{opacity:0;transform:translateY(-6px);pointer-events:none}
+.btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 14px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer;font:inherit;font-size:13.5px;font-weight:550;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--card-hover);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.danger{color:var(--danger);border-color:var(--border-strong);background:var(--card)}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.small{min-height:30px;padding:5px 10px;font-size:12.5px;border-radius:7px}
+td.actions .btn{border-color:transparent;background:transparent;color:var(--text-2)}
+td.actions .btn:hover{background:var(--card-hover);color:var(--text)}
 td.actions .btn.danger{color:var(--danger)}
-td.actions .btn.danger:hover{background:var(--danger);color:#fff}
-input[type=text],input[type=password],input[type=search],input[type=number],select,textarea{padding:11px 16px;border:0;border-bottom:1px solid var(--border-strong);background:var(--field);color:var(--text);font:inherit;border-radius:0;min-height:40px}
-.card input[type=text],.card input[type=password],.card input[type=number]{background:var(--bg)}
-html[data-theme="dark"] .card input{background:#393939}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);outline-offset:-2px}
-label{display:block;margin:16px 0 8px;font-size:12px;color:var(--text-secondary)}
-.crumbs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px;color:var(--text-secondary);font-size:14px}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+td.actions .btn.danger:hover{background:var(--danger-soft)}
+input[type=text],input[type=password],input[type=search],input[type=number],select,textarea{padding:9px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--field);color:var(--text);font:inherit;min-height:36px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+label{display:block;margin:16px 0 6px;font-size:13px;font-weight:550;color:var(--text-2)}
+.hero{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.hero h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0}
+.hero .sub{color:var(--text-2);margin-top:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text-2);font-size:12.5px}
+.chip strong{color:var(--text);font-weight:650}
+.storage{height:6px;border-radius:999px;background:var(--border);overflow:hidden;margin-top:10px;max-width:320px}
+.storage i{display:block;height:100%;background:linear-gradient(90deg,#5e6ad2,#8b5cf6);border-radius:999px}
+.crumbs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px;color:var(--text-3);font-size:13.5px}
+.crumbs a{color:var(--text-2);padding:3px 7px;border-radius:6px}
+.crumbs a:hover{background:var(--card-hover);text-decoration:none;color:var(--text)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .toolbar form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar input[type=search]{min-width:240px;border-radius:999px;padding-left:16px}
 .spacer{flex:1}
-table{width:100%;border-collapse:collapse;background:var(--layer)}
-th,td{padding:11px 16px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
-th{background:var(--border);color:var(--text);font-weight:600;font-size:14px;border-bottom:0}
-html[data-theme="dark"] th{background:#393939}
-tbody tr:hover td{background:var(--layer-hover)}
+.table-card{padding:6px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+th{color:var(--text-3);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:var(--card-hover)}
+tbody tr:last-child td{border-bottom:0}
 td.actions{white-space:nowrap;text-align:right}
-.muted{color:var(--text-helper);font-size:12px}
-details.panel{border:1px solid var(--border);background:var(--layer);padding:16px;margin-bottom:16px}
-details.panel summary{cursor:pointer;font-weight:600}
-progress{width:100%;height:8px;accent-color:#0f62fe}
-textarea.editor{width:100%;height:65vh;font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:13px;background:var(--bg)}
-.center{max-width:448px;margin:48px auto}
+.file-cell{display:flex;align-items:center;gap:12px;min-width:0}
+.file-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;border-radius:9px;background:var(--accent-soft);font-size:17px}
+.file-name{font-weight:550;color:var(--text);overflow-wrap:anywhere}
+.file-name:hover{color:var(--accent)}
+.muted{color:var(--text-3);font-size:12.5px}
+details.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
+details.panel summary{cursor:pointer;font-weight:600;list-style:none}
+details.panel summary::-webkit-details-marker{display:none}
+.dropzone{margin-top:14px;border:1.5px dashed var(--border-strong);border-radius:var(--radius);padding:26px 18px;text-align:center;color:var(--text-2);transition:border-color .15s,background .15s}
+.dropzone.over{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone strong{color:var(--text)}
+progress{width:100%;height:8px;accent-color:var(--accent);border-radius:999px}
+textarea.editor{width:100%;height:65vh;font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:13px;background:var(--bg)}
+.center{max-width:420px;margin:7vh auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-h2{font-size:20px;font-weight:400;margin:0 0 16px}
-h3{font-size:16px;font-weight:600}
+h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0 0 14px}
+h3{font-size:15px;font-weight:650}
 hr{border:0;border-top:1px solid var(--border);margin:24px 0}
-@media(max-width:640px){th.size,td.size,th.date,td.date{display:none}td.actions{white-space:normal}}
+.grid-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.grid-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px;min-width:0}
+.grid-card .file-icon{width:44px;height:44px;font-size:21px;border-radius:11px}
+.grid-card .actions{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
+.modal-backdrop{position:fixed;inset:0;z-index:60;background:rgba(10,10,15,.45);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:20px}
+.modal-backdrop.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:24px;width:min(420px,100%)}
+.modal h3{margin:0 0 8px;font-size:16px}
+.modal .row{justify-content:flex-end;margin-top:20px}
+.empty{padding:44px 20px;text-align:center;color:var(--text-2)}
+.empty .big{font-size:34px;margin-bottom:8px}
+@media(max-width:640px){th.size,td.size,th.date,td.date{display:none}td.actions{white-space:normal}.hero h2{font-size:22px}.toolbar input[type=search]{min-width:0;flex:1}}
 </style>
 <script nonce="<?= h($NONCE) ?>">
 (function(){try{var t=localStorage.getItem('sf-theme');if(t){document.documentElement.dataset.theme=t;}
@@ -1346,7 +1377,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
 <body>
 <div class="wrap">
 <header class="top">
-  <h1><?= h($config['title']) ?></h1>
+  <h1><span class="logo">S</span><?= h($config['title']) ?></h1>
   <?php if (isAdmin()): ?>
     <a class="btn" href="<?= h(urlFor(array())) ?>">Files</a>
     <a class="btn" href="<?= h(urlFor(array('settings' => 1))) ?>">Settings</a>
@@ -1448,6 +1479,24 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   </div>
 
 <?php else: ?>
+  <?php
+    $totalBytes = 0;
+    foreach ($entries as $e) { $totalBytes += (int)($e['size'] ?? 0); }
+    $usedPct = ($freeSpace !== false && $totalSpace) ? max(0, min(100, round(100 - ($freeSpace / $totalSpace * 100)))) : null;
+  ?>
+  <div class="hero">
+    <div>
+      <h2><?= h($dirRel === '' ? 'Files' : basename($dirRel)) ?></h2>
+      <div class="sub"><?= count($entries) ?> item<?= count($entries) === 1 ? '' : 's' ?> · <?= h(humanSize($totalBytes)) ?><?= $search !== '' ? ' · search results' : '' ?></div>
+      <?php if ($usedPct !== null): ?><div class="storage" title="<?= h($usedPct) ?>% of disk used"><i style="width:<?= h($usedPct) ?>%"></i></div><?php endif; ?>
+    </div>
+    <div class="chips">
+      <?php if ($freeSpace !== false && $totalSpace): ?><span class="chip"><strong><?= h(humanSize($freeSpace)) ?></strong> free</span><?php endif; ?>
+      <span class="chip"><?= !empty($config['public_browse']) ? 'Public read-only on' : 'Private' ?></span>
+      <?php if (isAdmin()): ?><span class="chip"><strong>Admin</strong></span><?php endif; ?>
+    </div>
+  </div>
+
   <nav class="crumbs">
     <a href="<?= h(urlFor(array())) ?>">Home</a>
     <?php
@@ -1471,6 +1520,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
       <?php if ($search !== ''): ?><a class="btn" href="<?= h(urlFor(array('dir' => $dirRel))) ?>">Clear</a><?php endif; ?>
     </form>
     <span class="spacer"></span>
+    <button class="btn small" type="button" id="viewToggle">Grid view</button>
     <span class="muted">Sort:</span>
     <?php foreach (array('name', 'size', 'date') as $option): ?>
       <a class="btn small" href="<?= h(urlFor(array('dir' => $dirRel, 'q' => $search, 'sort' => $option))) ?>"><?= h(ucfirst($option)) ?></a>
@@ -1494,7 +1544,11 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     <summary>Upload files</summary>
     <p class="muted">Large files upload in 2 MB chunks, so shared-hosting limits rarely bite.
       Limit: <?= (int)$config['max_upload_mb'] > 0 ? h(humanSize((int)$config['max_upload_mb'] * 1024 * 1024)) : 'server limit' ?> per file.</p>
-    <div class="row">
+    <div class="dropzone" id="dropZone">
+      <strong>Drag and drop files here</strong><br>
+      <span class="muted">or choose files below. Large files upload in 2 MB chunks.</span>
+    </div>
+    <div class="row" style="margin-top:14px">
       <input type="file" id="chunkFiles" multiple>
       <label style="margin:0;font-weight:400"><input type="checkbox" id="overwrite"> Overwrite existing</label>
       <button class="btn primary" type="button" id="startUpload">Upload</button>
@@ -1538,10 +1592,10 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   <form method="post" id="bulkForm">
     <?= csrfField() ?>
     <input type="hidden" name="dir" value="<?= h($dirRel) ?>">
-    <div class="card" style="padding:4px 8px">
+    <div class="card table-card" id="tableCard">
     <table>
       <thead><tr>
-        <?php if (isAdmin()): ?><th style="width:28px"></th><?php endif; ?>
+        <?php if (isAdmin()): ?><th style="width:36px"><input type="checkbox" id="selectAll" aria-label="Select all"></th><?php endif; ?>
         <th>Name</th><th class="size">Size</th><th class="date">Modified</th><th></th>
       </tr></thead>
       <tbody>
@@ -1558,14 +1612,18 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
             <td><input type="checkbox" name="items[]" value="<?= h($entry['rel']) ?>"></td>
           <?php endif; ?>
           <td>
-            <?= iconFor($entry) ?>
+            <div class="file-cell">
+            <span class="file-icon"><?= iconFor($entry) ?></span>
+            <span>
             <?php if ($entry['dir']): ?>
-              <a href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+              <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php else: ?>
-              <a href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+              <a class="file-name" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php endif; ?>
             <?php if ($entry['link']): ?><span class="muted">(link)</span><?php endif; ?>
             <?php if ($search !== ''): ?><div class="muted"><?= h(parentRel($entry['rel']) ?: '/') ?></div><?php endif; ?>
+            </span>
+            </div>
           </td>
           <td class="size muted"><?= $entry['dir'] ? '—' : h(humanSize($entry['size'])) ?></td>
           <td class="date muted"><?= $entry['mtime'] ? h(date('Y-m-d H:i', $entry['mtime'])) : '' ?></td>
@@ -1589,20 +1647,43 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
         </tr>
       <?php endforeach; ?>
       <?php if (!$entries): ?>
-        <tr><td colspan="5" class="muted" style="padding:18px 10px">
+        <tr><td colspan="5"><div class="empty"><div class="big">📂</div>
           <?= $search !== '' ? 'Nothing matches that search.' : 'This folder is empty.' ?>
-        </td></tr>
+        </div></td></tr>
       <?php endif; ?>
       </tbody>
     </table>
+    </div>
+
+    <div class="grid-view" id="gridView" hidden>
+      <?php foreach ($entries as $entry): ?>
+        <div class="grid-card">
+          <span class="file-icon"><?= iconFor($entry) ?></span>
+          <?php if ($entry['dir']): ?>
+            <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+          <?php else: ?>
+            <a class="file-name" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+          <?php endif; ?>
+          <span class="muted"><?= $entry['dir'] ? 'Folder' : h(humanSize($entry['size'])) ?></span>
+          <span class="actions">
+            <?php if (!$entry['dir']): ?>
+              <a class="btn small" href="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>">Download</a>
+            <?php elseif ($zipAvailable): ?>
+              <a class="btn small" href="<?= h(urlFor(array('action' => 'zip', 'path' => $entry['rel']))) ?>">ZIP</a>
+            <?php endif; ?>
+            <?php if (isAdmin()): ?>
+              <button class="btn small" type="button" data-rename="<?= h($entry['rel']) ?>" data-name="<?= h($entry['name']) ?>">Rename</button>
+            <?php endif; ?>
+          </span>
+        </div>
+      <?php endforeach; ?>
     </div>
     <input type="hidden" name="path" value="">
     <input type="hidden" name="action" id="bulkAction" value="">
     <?php if (isAdmin() && $entries): ?>
       <div class="toolbar" style="margin-top:12px">
-        <span class="muted">Selected:</span>
-        <button class="btn" type="submit" name="action" value="delete"
-          onclick="return confirm('Delete selected items?')">Delete</button>
+        <span class="muted" id="selectedCount">Selected: 0</span>
+        <button class="btn danger" type="button" id="bulkDelete">Delete</button>
         <select name="dest" aria-label="Move destination">
           <?php foreach ($folders as $folder): ?>
             <option value="<?= h($folder) ?>"><?= h($folder === '' ? '/ (root)' : $folder) ?></option>
@@ -1627,6 +1708,18 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   <?php endif; ?>
 <?php endif; ?>
 
+
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h3 id="modalTitle">Rename</h3>
+    <p class="muted" id="modalText"></p>
+    <input type="text" id="modalInput" style="width:100%">
+    <div class="row">
+      <button class="btn" type="button" id="modalCancel">Cancel</button>
+      <button class="btn primary" type="button" id="modalOk">Save</button>
+    </div>
+  </div>
+</div>
 <p class="muted" style="margin-top:24px">SimpleFiles <?= h(SF_VERSION) ?></p>
 </div>
 
@@ -1639,25 +1732,118 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     try { localStorage.setItem('sf-theme', next); } catch (e) {}
   });
 
+  var flash = document.querySelector('.flash');
+  if (flash) setTimeout(function () { flash.classList.add('hide'); }, 4200);
+
+  var backdrop = document.getElementById('modalBackdrop');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalText = document.getElementById('modalText');
+  var modalInput = document.getElementById('modalInput');
+  var modalOk = document.getElementById('modalOk');
+  var modalAction = null;
+  function openModal(title, text, value, okLabel, danger, action) {
+    modalTitle.textContent = title;
+    modalText.textContent = text;
+    modalInput.value = value || '';
+    modalInput.style.display = value === null ? 'none' : '';
+    modalOk.textContent = okLabel;
+    modalOk.className = 'btn ' + (danger ? 'danger' : 'primary');
+    modalAction = action;
+    backdrop.classList.add('open');
+    if (value !== null) { modalInput.focus(); modalInput.select(); }
+  }
+  function closeModal() { backdrop.classList.remove('open'); modalAction = null; }
+  document.getElementById('modalCancel').addEventListener('click', closeModal);
+  backdrop.addEventListener('click', function (e) { if (e.target === backdrop) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Enter' && backdrop.classList.contains('open') && modalAction) modalOk.click();
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      var search = document.querySelector('input[type=search]');
+      if (search) { e.preventDefault(); search.focus(); }
+    }
+  });
+  modalOk.addEventListener('click', function () {
+    if (modalAction) modalAction(modalInput.value.trim());
+    closeModal();
+  });
+
   document.querySelectorAll('[data-rename]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var name = prompt('New name:', btn.dataset.name);
-      if (!name || name === btn.dataset.name) return;
-      document.getElementById('renamePath').value = btn.dataset.rename;
-      document.getElementById('renameName').value = name;
-      document.getElementById('renameForm').submit();
+      openModal('Rename', 'Enter a new name for this item.', btn.dataset.name, 'Rename', false, function (name) {
+        if (!name || name === btn.dataset.name) return;
+        document.getElementById('renamePath').value = btn.dataset.rename;
+        document.getElementById('renameName').value = name;
+        document.getElementById('renameForm').submit();
+      });
     });
   });
 
+  var selectAll = document.getElementById('selectAll');
+  var selectedCount = document.getElementById('selectedCount');
+  function refreshSelected() {
+    var boxes = document.querySelectorAll('input[name="items[]"]');
+    var checked = document.querySelectorAll('input[name="items[]"]:checked');
+    if (selectedCount) selectedCount.textContent = 'Selected: ' + checked.length;
+    if (selectAll) selectAll.checked = boxes.length > 0 && checked.length === boxes.length;
+  }
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      document.querySelectorAll('input[name="items[]"]').forEach(function (box) {
+        box.checked = selectAll.checked;
+      });
+      refreshSelected();
+    });
+    document.querySelectorAll('input[name="items[]"]').forEach(function (box) {
+      box.addEventListener('change', refreshSelected);
+    });
+    refreshSelected();
+  }
+
+  var viewToggle = document.getElementById('viewToggle');
+  var gridView = document.getElementById('gridView');
+  var tableCard = document.getElementById('tableCard');
+  function setView(grid) {
+    if (!gridView || !tableCard) return;
+    gridView.hidden = !grid;
+    tableCard.hidden = grid;
+    viewToggle.textContent = grid ? 'List view' : 'Grid view';
+    try { localStorage.setItem('sf-view', grid ? 'grid' : 'list'); } catch (e) {}
+  }
+  if (viewToggle) {
+    var savedView = 'list';
+    try { savedView = localStorage.getItem('sf-view') || 'list'; } catch (e) {}
+    setView(savedView === 'grid');
+    viewToggle.addEventListener('click', function () { setView(gridView.hidden); });
+  }
+
   document.querySelectorAll('[data-single]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      if (btn.dataset.single === 'delete' && !confirm('Delete ' + btn.dataset.name + '?')) return;
       var form = document.getElementById('bulkForm');
-      form.querySelector('[name=path]').value = btn.dataset.path;
-      document.getElementById('bulkAction').value = btn.dataset.single;
-      form.submit();
+      var submitSingle = function () {
+        form.querySelector('[name=path]').value = btn.dataset.path;
+        document.getElementById('bulkAction').value = btn.dataset.single;
+        form.submit();
+      };
+      if (btn.dataset.single === 'delete') {
+        openModal('Delete item', 'Delete "' + btn.dataset.name + '"? This cannot be undone.', null, 'Delete', true, submitSingle);
+        return;
+      }
+      submitSingle();
     });
   });
+
+  var bulkDelete = document.getElementById('bulkDelete');
+  if (bulkDelete) {
+    bulkDelete.addEventListener('click', function () {
+      var checked = document.querySelectorAll('input[name="items[]"]:checked');
+      if (!checked.length) { alert('Select at least one item.'); return; }
+      openModal('Delete items', 'Delete ' + checked.length + ' selected item(s)? This cannot be undone.', null, 'Delete', true, function () {
+        document.getElementById('bulkAction').value = 'delete';
+        document.getElementById('bulkForm').submit();
+      });
+    });
+  }
 
   var zipBtn = document.getElementById('zipSelected');
   if (zipBtn) {
@@ -1672,6 +1858,30 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   }
 
   var startBtn = document.getElementById('startUpload');
+  var dropZone = document.getElementById('dropZone');
+  var chunkInput = document.getElementById('chunkFiles');
+  if (dropZone && chunkInput) {
+    ['dragenter', 'dragover'].forEach(function (eventName) {
+      dropZone.addEventListener(eventName, function (e) {
+        e.preventDefault();
+        dropZone.classList.add('over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (eventName) {
+      dropZone.addEventListener(eventName, function (e) {
+        e.preventDefault();
+        dropZone.classList.remove('over');
+      });
+    });
+    dropZone.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files.length) {
+        chunkInput.files = e.dataTransfer.files;
+        document.getElementById('uploadStatus').textContent =
+          e.dataTransfer.files.length + ' file(s) ready. Click Upload.';
+      }
+    });
+    dropZone.addEventListener('click', function () { chunkInput.click(); });
+  }
   if (!startBtn) return;
   var CHUNK = 2 * 1024 * 1024;
   var csrf = <?= json_encode($_SESSION['csrf']) ?>;

@@ -17,7 +17,7 @@ Works on Apache, LiteSpeed, nginx + PHP-FPM, and IIS. No rewrite rules needed.
 
 ## Install
 
-1. Upload `index.php`, `.htaccess`, `web.config`, `files/`, and `data/` to a
+1. Upload `index.php`, `favicon.svg`, `.htaccess`, `web.config`, `files/`, and `data/` to a
    folder on your hosting.
 2. Open that folder in a browser.
 3. First run asks you to create the admin password. There is no default
@@ -39,9 +39,10 @@ That is the whole install. To update, replace `index.php`; your `files/` and
 - Safe ZIP extraction (zip-slip and symlink entries are refused)
 - Create folder/file, rename, delete, bulk delete, bulk move
 - Text file editor (up to 1 MB), image/audio/video/PDF preview
-- IBM Carbon Design System theming (Gray 10 light / Gray 100 dark, Carbon
-  blue interactive color, square corners, data-table styling), responsive,
-  no external assets or webfont downloads
+- Modern SaaS theme in the style of current product dashboards: neutral
+  surfaces, one indigo accent, rounded cards, sticky blurred top bar,
+  list/grid views, drag-and-drop upload, modal dialogs, toast messages,
+  storage meter, light/dark toggle, responsive, no external assets
 - Settings page: title, public mode, upload limit, password change
 
 ## Security model

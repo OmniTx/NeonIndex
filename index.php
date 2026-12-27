@@ -141,6 +141,7 @@ function defaultConfig(): array
         'max_upload_mb' => 512,
         'allow_executable' => false,
         'root_path' => '',
+        'readme_position' => 'bottom',
     );
 }
 
@@ -375,7 +376,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'self'; script-src 'nonce-" . $NONCE
-    . "'; style-src 'nonce-" . $NONCE . "'; img-src 'self' data:; media-src 'self'; "
+    . "'; style-src 'nonce-" . $NONCE . "'; img-src 'self' data: https:; media-src 'self'; "
     . "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 
 function isAdmin(): bool
@@ -621,6 +622,267 @@ function streamFile(string $abs, string $downloadName, bool $inline): void
     }
     fclose($handle);
     exit;
+}
+
+
+/* ------------------------------------------------------- markdown (README) */
+
+/**
+ * Small safe Markdown renderer for README cards and .md preview.
+ * Raw HTML is reduced to safe images/links/text; everything else is escaped.
+ * Supports headings, lists, task lists, tables, blockquotes, code, images,
+ * links, bold/italic/strike, and horizontal rules, like the original
+ * NeonIndex README display.
+ */
+function mdSafeUrl(string $url, bool $image = false)
+{
+    $url = trim(html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
+    if ($url === '' || preg_match('/[\s"\'<>]/', $url)) {
+        return null;
+    }
+    if (preg_match('#^(https?://|mailto:)#i', $url)) {
+        return $image && stripos($url, 'mailto:') === 0 ? null : $url;
+    }
+    if ($url[0] === '#' || $url[0] === '/' || preg_match('#^[A-Za-z0-9._~!$&()*+,;=:@%/-]+$#', $url)) {
+        return $url;
+    }
+    return null;
+}
+
+function mdInline(string $text): string
+{
+    $codeSpans = array();
+    $text = preg_replace_callback('/`([^`\n]+)`/', static function ($m) use (&$codeSpans) {
+        $key = "\x01" . count($codeSpans) . "\x02";
+        $codeSpans[$key] = '<code>' . h($m[1]) . '</code>';
+        return $key;
+    }, $text);
+
+    $text = h($text);
+
+    // Images, then links. URLs were escaped with the text; validate decoded.
+    $text = preg_replace_callback('/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/',
+        static function ($m) {
+            $url = mdSafeUrl(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'), true);
+            if ($url === null) {
+                return $m[1];
+            }
+            return '<img src="' . h($url) . '" alt="' . $m[1] . '" loading="lazy">';
+        }, $text);
+    $text = preg_replace_callback('/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/',
+        static function ($m) {
+            $url = mdSafeUrl(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'));
+            if ($url === null) {
+                return $m[1];
+            }
+            $external = preg_match('#^https?://#i', $url);
+            return '<a href="' . h($url) . '"'
+                . ($external ? ' target="_blank" rel="noopener noreferrer"' : '')
+                . '>' . $m[1] . '</a>';
+        }, $text);
+    // Bare URLs
+    $text = preg_replace_callback('#(?<!["\'>=])(https?://[^\s<]+)#', static function ($m) {
+        $url = rtrim($m[1], '.,;:!?)');
+        return '<a href="' . $url . '" target="_blank" rel="noopener noreferrer">' . $url . '</a>'
+            . substr($m[1], strlen($url));
+    }, $text);
+
+    $text = preg_replace('/(\*\*|__)(.+?)\1/', '<strong>$2</strong>', $text);
+    $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
+    $text = preg_replace('/(?<!\w)\*([^*\n]+?)\*(?!\w)/', '<em>$1</em>', $text);
+    $text = preg_replace('/(?<!\w)_([^_\n]+?)_(?!\w)/', '<em>$1</em>', $text);
+
+    return strtr($text, $codeSpans);
+}
+
+function renderMarkdown(string $markdown): string
+{
+    // Drop dangerous raw blocks entirely.
+    $markdown = preg_replace('#<(script|style|iframe|object|embed|form|button|input|textarea|select)\b[^>]*>.*?</\1>#is', '', $markdown);
+    $markdown = preg_replace('#<(script|style|iframe|object|embed|form|input)[^>]*/?>#is', '', $markdown);
+
+    // Convert common raw HTML used in profile READMEs to Markdown first.
+    $markdown = preg_replace_callback('/<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*>/i', static function ($m) {
+        $alt = '';
+        if (preg_match('/\balt=["\']([^"\']*)["\']/i', $m[0], $a)) {
+            $alt = $a[1];
+        }
+        return '![' . $alt . '](' . html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') . ')';
+    }, $markdown);
+    $markdown = preg_replace_callback('/<a\b[^>]*\bhref=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is', static function ($m) {
+        $label = trim(strip_tags($m[2]));
+        if ($label === '') {
+            return '';
+        }
+        // Keep badge images inside links working: label may be markdown image.
+        if (strpos($m[2], '![') !== false) {
+            $label = trim($m[2]);
+        }
+        return '[' . $label . '](' . html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') . ')';
+    }, $markdown);
+    $markdown = preg_replace('/<br\s*\/?>/i', "\n", $markdown);
+    $markdown = preg_replace('/<hr\s*\/?>/i', "\n---\n", $markdown);
+    for ($level = 1; $level <= 6; $level++) {
+        $markdown = preg_replace('/<h' . $level . '\b[^>]*>(.*?)<\/h' . $level . '>/is',
+            "\n" . str_repeat('#', $level) . ' $1' . "\n", $markdown);
+    }
+    $markdown = preg_replace('/<(strong|b)\b[^>]*>(.*?)<\/\1>/is', '**$2**', $markdown);
+    $markdown = preg_replace('/<(em|i)\b[^>]*>(.*?)<\/\1>/is', '*$2*', $markdown);
+    $markdown = preg_replace('/<code\b[^>]*>(.*?)<\/code>/is', '`$1`', $markdown);
+    $markdown = preg_replace('/<\/?(p|div|span|center|section|article|header|footer|main|figure|figcaption)\b[^>]*>/i', "\n", $markdown);
+    $markdown = strip_tags($markdown);
+
+    $lines = preg_split('/\r\n|\r|\n/', $markdown);
+    $html = array();
+    $paragraph = array();
+    $listType = null;
+    $inCode = false;
+    $codeLines = array();
+    $quoteLines = array();
+    $tableRows = array();
+
+    $flushParagraph = static function () use (&$html, &$paragraph): void {
+        if ($paragraph) {
+            $html[] = '<p>' . mdInline(implode("\n", $paragraph)) . '</p>';
+            $paragraph = array();
+        }
+    };
+    $flushList = static function () use (&$html, &$listType): void {
+        if ($listType !== null) {
+            $html[] = '</' . $listType . '>';
+            $listType = null;
+        }
+    };
+    $flushQuote = static function () use (&$html, &$quoteLines): void {
+        if ($quoteLines) {
+            $html[] = '<blockquote>' . mdInline(implode("\n", $quoteLines)) . '</blockquote>';
+            $quoteLines = array();
+        }
+    };
+    $flushTable = static function () use (&$html, &$tableRows): void {
+        if (count($tableRows) >= 2) {
+            $out = '<div class="md-table"><table><thead><tr>';
+            foreach ($tableRows[0] as $cell) {
+                $out .= '<th>' . mdInline(trim($cell)) . '</th>';
+            }
+            $out .= '</tr></thead><tbody>';
+            for ($i = 2; $i < count($tableRows); $i++) {
+                $out .= '<tr>';
+                foreach ($tableRows[$i] as $cell) {
+                    $out .= '<td>' . mdInline(trim($cell)) . '</td>';
+                }
+                $out .= '</tr>';
+            }
+            $html[] = $out . '</tbody></table></div>';
+        }
+        $tableRows = array();
+    };
+    $flushAll = static function () use ($flushParagraph, $flushList, $flushQuote, $flushTable): void {
+        $flushParagraph();
+        $flushList();
+        $flushQuote();
+        $flushTable();
+    };
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if (preg_match('/^```/', $trimmed)) {
+            if ($inCode) {
+                $html[] = '<pre><code>' . h(implode("\n", $codeLines)) . '</code></pre>';
+                $codeLines = array();
+                $inCode = false;
+            } else {
+                $flushAll();
+                $inCode = true;
+            }
+            continue;
+        }
+        if ($inCode) {
+            $codeLines[] = $line;
+            continue;
+        }
+        if ($trimmed === '') {
+            $flushAll();
+            continue;
+        }
+        if (preg_match('/^(#{1,6})\s+(.+)$/', $trimmed, $m)) {
+            $flushAll();
+            $level = strlen($m[1]);
+            $html[] = '<h' . $level . '>' . mdInline(trim($m[2], " #")) . '</h' . $level . '>';
+            continue;
+        }
+        if (preg_match('/^(-{3,}|\*{3,}|_{3,})$/', $trimmed)) {
+            $flushAll();
+            $html[] = '<hr>';
+            continue;
+        }
+        if (preg_match('/^>\s?(.*)$/', $trimmed, $m)) {
+            $flushParagraph();
+            $flushList();
+            $flushTable();
+            $quoteLines[] = $m[1];
+            continue;
+        }
+        if (strpos($trimmed, '|') !== false && substr_count($trimmed, '|') >= 2) {
+            $flushParagraph();
+            $flushList();
+            $flushQuote();
+            $cells = explode('|', trim($trimmed, '|'));
+            $tableRows[] = $cells;
+            continue;
+        }
+        if ($tableRows) {
+            $flushTable();
+        }
+        if (preg_match('/^[-*+]\s+(.*)$/', $trimmed, $m)) {
+            $flushParagraph();
+            $flushQuote();
+            if ($listType !== 'ul') {
+                $flushList();
+                $html[] = '<ul>';
+                $listType = 'ul';
+            }
+            $item = $m[1];
+            if (preg_match('/^\[( |x|X)\]\s+(.*)$/', $item, $task)) {
+                $checked = strtolower($task[1]) === 'x' ? ' checked' : '';
+                $html[] = '<li class="task"><input type="checkbox" disabled' . $checked . '> '
+                    . mdInline($task[2]) . '</li>';
+            } else {
+                $html[] = '<li>' . mdInline($item) . '</li>';
+            }
+            continue;
+        }
+        if (preg_match('/^\d+[.)]\s+(.*)$/', $trimmed, $m)) {
+            $flushParagraph();
+            $flushQuote();
+            if ($listType !== 'ol') {
+                $flushList();
+                $html[] = '<ol>';
+                $listType = 'ol';
+            }
+            $html[] = '<li>' . mdInline($m[1]) . '</li>';
+            continue;
+        }
+        $flushList();
+        $flushQuote();
+        $paragraph[] = $trimmed;
+    }
+    if ($inCode) {
+        $html[] = '<pre><code>' . h(implode("\n", $codeLines)) . '</code></pre>';
+    }
+    $flushAll();
+    return implode("\n", $html);
+}
+
+function readmeHtml(string $dirAbs)
+{
+    foreach (array('README.md', 'readme.md', 'Readme.md') as $name) {
+        $path = $dirAbs . DIRECTORY_SEPARATOR . $name;
+        if (is_file($path) && !is_link($path) && filesize($path) <= 512 * 1024) {
+            return array($name, renderMarkdown((string)file_get_contents($path)));
+        }
+    }
+    return null;
 }
 
 /* ------------------------------------------------------------------- setup */
@@ -1052,6 +1314,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $config['public_browse'] = !empty($_POST['public_browse']);
         $config['allow_executable'] = !empty($_POST['allow_executable']);
         $config['max_upload_mb'] = max(0, (int)($_POST['max_upload_mb'] ?? 512));
+        $readmePosition = (string)($_POST['readme_position'] ?? 'bottom');
+        $config['readme_position'] = in_array($readmePosition, array('top', 'bottom', 'none'), true)
+            ? $readmePosition : 'bottom';
         $saved = saveConfig($config);
         flash($saved ? 'Settings saved.' : 'Could not save settings.', $saved ? 'ok' : 'error');
         redirectTo(array('settings' => 1));
@@ -1123,6 +1388,44 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         exit('File not found.');
     }
     if ($getAction === 'preview') {
+        if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'md'
+            && filesize($abs) <= 512 * 1024) {
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, private');
+            echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+                . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                . '<title>' . h(basename($abs)) . '</title>'
+                . '<style>body{margin:0;font:15px/1.65 Inter,system-ui,sans-serif;background:#f7f7f8;color:#101014}'
+                . '.wrap{max-width:860px;margin:32px auto;padding:0 20px}.card{background:#fff;border:1px solid #e6e6eb;'
+                . 'border-radius:12px;padding:28px}img{max-width:100%;height:auto}a{color:#5e6ad2}'
+                . 'pre{overflow:auto;background:#f4f4f6;padding:14px;border-radius:8px}code{font-family:ui-monospace,monospace}'
+                . 'blockquote{border-left:3px solid #5e6ad2;margin:0;padding:4px 16px;color:#5c5c66}'
+                . 'table{border-collapse:collapse}th,td{border:1px solid #e6e6eb;padding:7px 10px}
+.readme-card{margin:18px 0}
+.readme-card .readme-head{display:flex;align-items:center;gap:8px;font-weight:650;margin-bottom:14px}
+.readme{line-height:1.65;overflow-wrap:anywhere}
+.readme h1{font-size:26px;margin:.4em 0 .5em;letter-spacing:-.02em}
+.readme h2{font-size:20px;margin:1em 0 .45em;padding-bottom:.3em;border-bottom:1px solid var(--border)}
+.readme h3{font-size:16px;margin:1em 0 .4em}
+.readme p{margin:.65em 0}
+.readme img{max-width:100%;height:auto;border-radius:8px;vertical-align:middle}
+.readme a{color:var(--accent)}
+.readme ul,.readme ol{padding-left:1.5em;margin:.6em 0}
+.readme li{margin:.3em 0}
+.readme li.task{list-style:none;margin-left:-1.4em}
+.readme blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:4px 16px;color:var(--text-2);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.readme code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--card-hover);padding:2px 6px;border-radius:6px}
+.readme pre{overflow:auto;background:var(--bg);border:1px solid var(--border);padding:14px;border-radius:10px}
+.readme pre code{background:transparent;padding:0}
+.readme hr{border:0;border-top:1px solid var(--border);margin:20px 0}
+.readme .md-table{overflow-x:auto}
+.readme table{width:100%}
+</style></head>'
+                . '<body><div class="wrap"><div class="card"><div class="readme">'
+                . renderMarkdown((string)file_get_contents($abs))
+                . '</div></div></div></body></html>';
+            exit;
+        }
         $mime = mimeFor($abs);
         $inlineOk = startsWith($mime, 'image/') && $mime !== 'image/svg+xml'
             || startsWith($mime, 'audio/') || startsWith($mime, 'video/')
@@ -1290,6 +1593,9 @@ if (!$needsSetup && canBrowse($config) && !$showSettings && $editAbs === null) {
     });
 }
 $folders = isAdmin() ? allFolders($ROOT_REAL) : array();
+$readme = (!$needsSetup && canBrowse($config) && !$showSettings && $editAbs === null
+    && ($config['readme_position'] ?? 'bottom') !== 'none' && $search === '')
+    ? readmeHtml($dirAbs) : null;
 $freeSpace = @disk_free_space($ROOT_REAL);
 $totalSpace = @disk_total_space($ROOT_REAL);
 $zipAvailable = class_exists('ZipArchive');
@@ -1476,6 +1782,12 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
         Public read-only browsing and downloads</label>
       <label for="max_upload_mb">Max upload size (MB, 0 = server limit only)</label>
       <input id="max_upload_mb" type="number" name="max_upload_mb" min="0" value="<?= h($config['max_upload_mb']) ?>">
+      <label for="readme_position">README.md display</label>
+      <select id="readme_position" name="readme_position">
+        <option value="bottom" <?= ($config['readme_position'] ?? 'bottom') === 'bottom' ? 'selected' : '' ?>>Bottom of listing (original NeonIndex)</option>
+        <option value="top" <?= ($config['readme_position'] ?? '') === 'top' ? 'selected' : '' ?>>Top of listing</option>
+        <option value="none" <?= ($config['readme_position'] ?? '') === 'none' ? 'selected' : '' ?>>Hidden</option>
+      </select>
       <label style="font-weight:400"><input type="checkbox" name="allow_executable" value="1" <?= !empty($config['allow_executable']) ? 'checked' : '' ?>>
         Allow uploading server-executable files (.php etc.) — risky, leave off unless you need it</label>
       <p><button class="btn primary" type="submit">Save settings</button></p>
@@ -1522,6 +1834,13 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
     $totalBytes = 0;
     foreach ($entries as $e) { $totalBytes += (int)($e['size'] ?? 0); }
   ?>
+  <?php if ($readme !== null && ($config['readme_position'] ?? 'bottom') === 'top'): ?>
+  <section class="card readme-card">
+    <div class="readme-head">📄 <?= h($readme[0]) ?></div>
+    <div class="readme"><?= $readme[1] ?></div>
+  </section>
+  <?php endif; ?>
+
   <div class="hero">
     <div>
       <h2><?= h($dirRel === '' ? 'Files' : basename($dirRel)) ?></h2>
@@ -1786,6 +2105,13 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   </div>
 </div>
 <div class="drag-overlay" id="dragOverlay"><div class="box">Drop files to upload</div></div>
+  <?php if ($readme !== null && ($config['readme_position'] ?? 'bottom') === 'bottom'): ?>
+  <section class="card readme-card">
+    <div class="readme-head">📄 <?= h($readme[0]) ?></div>
+    <div class="readme"><?= $readme[1] ?></div>
+  </section>
+  <?php endif; ?>
+
 <p class="muted" style="margin-top:24px">SimpleFiles <?= h(SF_VERSION) ?></p>
 </div>
 

@@ -236,6 +236,19 @@ def main():
         check("bad csrf refused", not os.path.isdir(os.path.join(app, "files/Nope")))
 
 
+
+        # README renders on listing like original NeonIndex, script stripped
+        with open(os.path.join(app, "files/README.md"), "w") as f:
+            f.write("# Hello **World**\n\n![badge](https://example.com/badge.svg) "
+                    "[site](https://example.com)\n\n<script>alert(1)</script>\n\n- one\n- two\n")
+        status, _, body = c.get()
+        check("README card renders markdown", b"readme-card" in body and b"<strong>World</strong>" in body
+              and b"badge.svg" in body and b"<li>one</li>" in body)
+        check("README script stripped", b"<script>alert" not in body)
+        status, headers, body = c.get({"action": "preview", "path": "README.md"})
+        check("md preview renders html", b"<strong>World</strong>" in body
+              and "text/html" in headers.get("Content-Type", ""))
+
         # Extended checks
         _, _, body = c.get()
         csrf = csrf_from(body)

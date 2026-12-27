@@ -50,7 +50,7 @@ class Client:
             return e.code, dict(e.headers), e.read()
 
     def get(self, params=None, headers=None):
-        url = BASE + ("?" + urllib.parse.urlencode(params) if params else "")
+        url = BASE + ("?" + urllib.parse.urlencode(params, doseq=True) if params else "")
         return self.request("GET", url, headers=headers)
 
     def post(self, fields, files=None):
@@ -235,6 +235,69 @@ def main():
         status, _, _ = c.post({"action": "mkdir", "csrf": "wrong", "dir": "", "name": "Nope"})
         check("bad csrf refused", not os.path.isdir(os.path.join(app, "files/Nope")))
 
+
+        # Extended checks
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        c.post({"action": "create_file", "csrf": csrf, "dir": "", "name": "evil.php"})
+        check("create executable blocked", not os.path.exists(os.path.join(app, "files/evil.php")))
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        c.post({"action": "rename", "csrf": csrf, "dir": "", "path": "good.txt", "new_name": "good.php"})
+        check("rename to executable blocked", os.path.isfile(os.path.join(app, "files/good.txt")))
+
+        status, _, body = c.get({"q": "renamed"})
+        check("recursive search", b"renamed.txt" in body)
+        status, headers, body = c.request("HEAD", BASE + "?action=download&path=Docs/renamed.txt")
+        check("HEAD download", status == 200 and body == b"" and headers.get("Content-Length") == "11")
+
+        status, _, body = c.get({"action": "zip", "items[]": ["good.txt", "Docs/renamed.txt"]})
+        names = zipfile.ZipFile(io.BytesIO(body)).namelist() if status == 200 else []
+        check("selected items zip", "good.txt" in names and "renamed.txt" in names, f"{status} {names}")
+
+        # Chunk overwrite conflict
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        status, _, body = c.post(
+            {"action": "upload_chunk", "csrf": csrf, "dir": "",
+             "upload_id": "c" * 32, "filename": "good.txt",
+             "chunk_index": "0", "total_chunks": "1", "total_size": "3"},
+            files={"chunk": ("blob", b"new")},
+        )
+        check("chunk overwrite conflict is 409", status == 409)
+
+        # Move folder into itself refused
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        c.post({"action": "move", "csrf": csrf, "dir": "", "dest": "Docs", "items[]": ["Docs"]})
+        check("move folder into itself refused", os.path.isdir(os.path.join(app, "files/Docs")))
+
+        # Settings: turn public browse off, then back on
+        _, _, body = c.get({"settings": "1"})
+        csrf = csrf_from(body)
+        c.post({"action": "settings", "csrf": csrf, "title": "Test Files",
+                "max_upload_mb": "512"})
+        anon2 = Client()
+        _, _, body = anon2.get()
+        check("public browse off shows login", b"Admin password" in body and b"Docs" not in body)
+        _, _, body = c.get({"settings": "1"})
+        csrf = csrf_from(body)
+        c.post({"action": "settings", "csrf": csrf, "title": "Test Files",
+                "max_upload_mb": "512", "public_browse": "1"})
+        _, _, body = anon2.get()
+        check("public browse back on", b"Docs" in body)
+
+        # Recursive folder delete
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        c.post({"action": "mkdir", "csrf": csrf, "dir": "", "name": "Trash"})
+        with open(os.path.join(app, "files/Trash/x.txt"), "w") as f:
+            f.write("x")
+        _, _, body = c.get()
+        csrf = csrf_from(body)
+        c.post({"action": "delete", "csrf": csrf, "dir": "", "path": "Trash"})
+        check("recursive folder delete", not os.path.exists(os.path.join(app, "files/Trash")))
+
         # Logout, public browse, wrong + right login
         _, _, body = c.get()
         csrf = csrf_from(body)
@@ -253,6 +316,20 @@ def main():
         anon.post({"action": "login", "csrf": csrf, "password": PASSWORD, "dir": ""})
         _, _, body = anon.get()
         check("correct password logs in", b"Upload files" in body)
+
+        # Login lockout after repeated failures
+        _, _, body = anon.get()
+        csrf = csrf_from(body)
+        anon.post({"action": "logout", "csrf": csrf})
+        for _ in range(5):
+            _, _, body = anon.get()
+            csrf = csrf_from(body)
+            anon.post({"action": "login", "csrf": csrf, "password": "wrong-password", "dir": ""})
+        _, _, body = anon.get()
+        csrf = csrf_from(body)
+        anon.post({"action": "login", "csrf": csrf, "password": PASSWORD, "dir": ""})
+        _, _, body = anon.get()
+        check("login locked after 5 failures", b"Upload files" not in body)
     finally:
         server.terminate()
         shutil.rmtree(work, ignore_errors=True)

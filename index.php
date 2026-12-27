@@ -1525,7 +1525,8 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
   <div class="hero">
     <div>
       <h2><?= h($dirRel === '' ? 'Files' : basename($dirRel)) ?></h2>
-      <div class="sub"><?= count($entries) ?> item<?= count($entries) === 1 ? '' : 's' ?> · <?= h(humanSize($totalBytes)) ?><?= $search !== '' ? ' · search results' : '' ?></div>
+      <?php $hasFolders = false; foreach ($entries as $e) { if ($e['dir']) { $hasFolders = true; break; } } ?>
+      <div class="sub"><?= count($entries) ?> item<?= count($entries) === 1 ? '' : 's' ?><?= $hasFolders ? '' : ' · ' . h(humanSize($totalBytes)) ?><?= $search !== '' ? ' · search results' : '' ?></div>
     </div>
     <?php if (isAdmin()): ?>
     <div class="hero-actions" style="flex-basis:100%">
@@ -1663,6 +1664,7 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
               <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php endif; ?>
             <?php if ($entry['link']): ?><span class="muted">(link)</span><?php endif; ?>
+            <?php if ($entry['dir']): ?><div class="muted"><?= folderCount(existingAbs($entry['rel']) ?: $dirAbs) ?> item(s)</div><?php endif; ?>
             <?php if ($search !== ''): ?><div class="muted"><?= h(parentRel($entry['rel']) ?: '/') ?></div><?php endif; ?>
             </span>
             </div>

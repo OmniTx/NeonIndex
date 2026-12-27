@@ -194,8 +194,8 @@ def main():
         # HTML preview is not served as active HTML
         with open(os.path.join(app, "files/page.html"), "w") as f:
             f.write("<script>alert(1)</script>")
-        status, headers, _ = c.get({"action": "preview", "path": "page.html"})
-        check("html preview is plain text", "text/plain" in headers.get("Content-Type", ""))
+        status, headers, body = c.get({"action": "preview", "path": "page.html"})
+        check("html preview is escaped text", b"<script>alert" not in body and b"&lt;script&gt;" in body)
 
         # Folder ZIP download (needs ZipArchive)
         status, _, body = c.get({"action": "zip", "path": "Docs"})
@@ -252,6 +252,20 @@ def main():
               and "text/html" in headers.get("Content-Type", ""))
         check("preview allows same-origin framing", headers.get("X-Frame-Options") == "SAMEORIGIN"
               and "frame-ancestors 'self'" in headers.get("Content-Security-Policy", ""))
+
+
+        # Image preview fits window; non-previewable names download directly
+        with open(os.path.join(app, "files/pic.png"), "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+        status, headers, body = c.get({"action": "preview", "path": "pic.png"})
+        check("image preview fits window", b"object-fit:contain" in body and b"raw=1" in body)
+        status, headers, body = c.get({"action": "preview", "path": "pic.png", "raw": "1"})
+        check("image raw serves png", headers.get("Content-Type", "").startswith("image/png"))
+        with open(os.path.join(app, "files/blob.zip"), "wb") as f:
+            f.write(b"PK" + b"0" * 32)
+        status, _, body = c.get()
+        check("zip name has no preview modal", b'data-preview="/index.php?action=preview&amp;path=blob.zip"' not in body
+              and b'title="Download blob.zip"' in body)
 
         # Extended checks
         _, _, body = c.get()

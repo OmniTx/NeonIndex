@@ -130,6 +130,15 @@ function isTextName(string $name): bool
     ), true);
 }
 
+function isPreviewable(string $name): bool
+{
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    return isTextName($name) || in_array($ext, array(
+        'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif', 'pdf',
+        'mp3', 'ogg', 'wav', 'm4a', 'flac', 'mp4', 'webm', 'mov',
+    ), true);
+}
+
 /* ------------------------------------------------------------------ config */
 
 function defaultConfig(): array
@@ -1486,6 +1495,38 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         header("Content-Security-Policy: default-src 'none'; img-src 'self' data: https:; "
             . "media-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
             . "frame-ancestors 'self'; base-uri 'none'");
+
+        $previewExt = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
+        $isRaw = ($_GET['raw'] ?? '') === '1';
+        if (!$isRaw && $previewExt !== 'md' && $previewExt !== 'pdf') {
+            $rawUrl = urlFor(array('action' => 'preview', 'path' => $rel, 'raw' => '1'));
+            $mediaHtml = null;
+            if (in_array($previewExt, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif'), true)) {
+                $mediaHtml = '<img src="' . h($rawUrl) . '" alt="' . h(basename($abs)) . '">';
+            } elseif (in_array($previewExt, array('mp4', 'webm', 'mov'), true)) {
+                $mediaHtml = '<video src="' . h($rawUrl) . '" controls></video>';
+            } elseif (in_array($previewExt, array('mp3', 'ogg', 'wav', 'm4a', 'flac'), true)) {
+                $mediaHtml = '<audio src="' . h($rawUrl) . '" controls></audio>';
+            } elseif (isTextName($abs) && filesize($abs) <= 1024 * 1024) {
+                $mediaHtml = '<pre>' . h((string)file_get_contents($abs)) . '</pre>';
+            }
+            if ($mediaHtml !== null) {
+                header('Content-Type: text/html; charset=utf-8');
+                header('Cache-Control: no-store, private');
+                echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+                    . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                    . '<title>' . h(basename($abs)) . '</title><style>'
+                    . 'html,body{height:100%;margin:0;background:#111114}'
+                    . 'body{display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}'
+                    . 'img,video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px}'
+                    . 'audio{width:min(560px,100%)}'
+                    . 'pre{max-width:100%;max-height:100%;overflow:auto;margin:0;padding:18px;box-sizing:border-box;'
+                    . 'background:#1a1a1f;color:#ececf1;border-radius:10px;font:13.5px/1.6 ui-monospace,Consolas,monospace;'
+                    . 'white-space:pre-wrap;overflow-wrap:anywhere;width:100%;align-self:stretch}'
+                    . '</style></head><body>' . $mediaHtml . '</body></html>';
+                exit;
+            }
+        }
         if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'md'
             && filesize($abs) <= 512 * 1024) {
             header('Content-Type: text/html; charset=utf-8');
@@ -1499,28 +1540,6 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
                 . 'pre{overflow:auto;background:#f4f4f6;padding:14px;border-radius:8px}code{font-family:ui-monospace,monospace}'
                 . 'blockquote{border-left:3px solid #5e6ad2;margin:0;padding:4px 16px;color:#5c5c66}'
                 . 'table{border-collapse:collapse}th,td{border:1px solid #e6e6eb;padding:7px 10px}
-.readme-card{margin:18px 0}
-.readme-card .readme-head{display:flex;align-items:center;gap:8px;font-weight:650;margin-bottom:14px}
-.readme{line-height:1.65;overflow-wrap:anywhere}
-.readme h1{font-size:26px;margin:.4em 0 .5em;letter-spacing:-.02em}
-.readme h2{font-size:20px;margin:1em 0 .45em;padding-bottom:.3em;border-bottom:1px solid var(--border)}
-.readme h3{font-size:16px;margin:1em 0 .4em}
-.readme p{margin:.65em 0}
-.readme img{max-width:100%;height:auto;border-radius:8px;vertical-align:middle}
-.readme a{color:var(--accent)}
-.readme ul,.readme ol{padding-left:1.5em;margin:.6em 0}
-.readme li{margin:.3em 0}
-.readme li.task{list-style:none;margin-left:-1.4em}
-.readme blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:4px 16px;color:var(--text-2);background:var(--accent-soft);border-radius:0 8px 8px 0}
-.readme code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--card-hover);padding:2px 6px;border-radius:6px}
-.readme pre{overflow:auto;background:var(--bg);border:1px solid var(--border);padding:14px;border-radius:10px}
-.readme pre code{background:transparent;padding:0}
-.readme hr{border:0;border-top:1px solid var(--border);margin:20px 0}
-.readme .md-table{overflow-x:auto}
-.readme table{width:100%}
-.readme table.layout{border-collapse:collapse}
-.readme table.layout td,.readme table.layout th{border:0;padding:6px 10px}
-@media(max-width:700px){.readme table.layout,.readme table.layout tr,.readme table.layout td{display:block;width:auto!important}}
 </style></head>'
                 . '<body><div class="wrap"><div class="card"><div class="readme">'
                 . renderMarkdown((string)file_get_contents($abs))
@@ -1814,6 +1833,30 @@ hr{border:0;border-top:1px solid var(--border);margin:24px 0}
 .palette-list button{text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:8px;font:inherit;color:var(--text);cursor:pointer}
 .palette-list button:hover{background:var(--card-hover)}
 .kbd{font:11px ui-monospace,monospace;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--text-2);background:var(--card)}
+
+.readme-card{margin:18px 0}
+.readme-card .readme-head{display:flex;align-items:center;gap:8px;font-weight:650;margin-bottom:14px}
+.readme{line-height:1.65;overflow-wrap:anywhere}
+.readme h1{font-size:26px;margin:.4em 0 .5em;letter-spacing:-.02em}
+.readme h2{font-size:20px;margin:1em 0 .45em;padding-bottom:.3em;border-bottom:1px solid var(--border)}
+.readme h3{font-size:16px;margin:1em 0 .4em}
+.readme p{margin:.65em 0}
+.readme img{max-width:100%;height:auto;border-radius:8px;vertical-align:middle}
+.readme a{color:var(--accent)}
+.readme ul,.readme ol{padding-left:1.5em;margin:.6em 0}
+.readme li{margin:.3em 0}
+.readme li.task{list-style:none;margin-left:-1.4em}
+.readme blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:4px 16px;color:var(--text-2);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.readme code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--card-hover);padding:2px 6px;border-radius:6px}
+.readme pre{overflow:auto;background:var(--bg);border:1px solid var(--border);padding:14px;border-radius:10px}
+.readme pre code{background:transparent;padding:0}
+.readme hr{border:0;border-top:1px solid var(--border);margin:20px 0}
+.readme .md-table{overflow-x:auto}
+.readme table{width:100%}
+.readme table.layout{border-collapse:collapse}
+.readme table.layout td,.readme table.layout th{border:0;padding:6px 10px}
+@media(max-width:700px){.readme table.layout,.readme table.layout tr,.readme table.layout td{display:block;width:auto!important}}
+
 </style>
 <script nonce="<?= h($NONCE) ?>">
 (function(){try{var t=localStorage.getItem('sf-theme');if(t){document.documentElement.dataset.theme=t;}
@@ -2081,7 +2124,11 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
             <?php if ($entry['dir']): ?>
               <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
             <?php else: ?>
+              <?php if (isPreviewable($entry['name'])): ?>
               <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <?php else: ?>
+              <a class="file-name" title="Download <?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <?php endif; ?>
             <?php endif; ?>
             <?php if ($entry['link']): ?><span class="muted">(link)</span><?php endif; ?>
             <?php if ($entry['dir']): ?><div class="muted"><?= folderCount(existingAbs($entry['rel']) ?: $dirAbs) ?> item(s)</div><?php endif; ?>
@@ -2129,7 +2176,11 @@ else if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){d
           <?php if ($entry['dir']): ?>
             <a class="file-name" href="<?= h(urlFor(array('dir' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
           <?php else: ?>
-            <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <?php if (isPreviewable($entry['name'])): ?>
+              <a class="file-name" data-preview="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>" data-download="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>" data-name="<?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'preview', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <?php else: ?>
+              <a class="file-name" title="Download <?= h($entry['name']) ?>" href="<?= h(urlFor(array('action' => 'download', 'path' => $entry['rel']))) ?>"><?= h($entry['name']) ?></a>
+            <?php endif; ?>
           <?php endif; ?>
           <span class="muted"><?= $entry['dir'] ? 'Folder' : h(humanSize($entry['size'])) ?> · <?= h(relativeTime($entry['mtime'])) ?></span>
           <span class="actions">

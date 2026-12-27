@@ -5,7 +5,7 @@
 # data/config.php on the server are preserved.
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/ajkerpro/files.ajkerproducts.com/simplefiles-test
+    - export DEPLOYPATH=/home/ajkerpro/files.ajkerproducts.com
     - /bin/mkdir -p $DEPLOYPATH/files $DEPLOYPATH/data
     - /bin/cp index.php favicon.svg .htaccess web.config README.md LICENSE $DEPLOYPATH/
     - /bin/mkdir -p $DEPLOYPATH/assets

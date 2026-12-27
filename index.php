@@ -1497,7 +1497,8 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
             . "frame-ancestors 'self'; base-uri 'none'");
         if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'pdf'
             && ($_GET['raw'] ?? '') !== '1') {
-            header("Content-Security-Policy: default-src 'none'; script-src 'self'; "
+            $nonce = bin2hex(random_bytes(16));
+            header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-" . $nonce . "'; "
                 . "worker-src 'self' blob:; connect-src 'self'; img-src data: blob:; "
                 . "style-src 'unsafe-inline'; frame-ancestors 'self'");
             header('Content-Type: text/html; charset=utf-8');
@@ -1522,7 +1523,7 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
                 . '<button id="zoomOut" type="button">-</button>'
                 . '<button id="zoomIn" type="button">+</button></div>'
                 . '<div id="status">Loading PDF...</div><div id="pages"></div>'
-                . '<script type="module">'
+                . '<script type="module" nonce="' . $nonce . '">'
                 . 'import * as pdfjsLib from "./assets/pdf.min.mjs";'
                 . 'pdfjsLib.GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs";'
                 . 'const url = ' . json_encode($rawUrl) . ';'

@@ -1495,6 +1495,10 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
         header("Content-Security-Policy: default-src 'none'; img-src 'self' data: https:; "
             . "media-src 'self'; object-src 'self'; style-src 'unsafe-inline'; script-src 'none'; "
             . "frame-ancestors 'self'; base-uri 'none'");
+        if (strtolower(pathinfo($abs, PATHINFO_EXTENSION)) === 'pdf') {
+            // Chrome's PDF viewer will not render under default-src 'none'.
+            header("Content-Security-Policy: frame-ancestors 'self'");
+        }
 
         $previewExt = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
         $isRaw = ($_GET['raw'] ?? '') === '1';

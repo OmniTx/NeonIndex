@@ -746,7 +746,8 @@ function renderMarkdown(string $markdown): string
             $tag = strtolower($m[2]);
             if (!$closing) {
                 $centered = $tag === 'center'
-                    || preg_match('/\balign=["\']center["\']/i', $m[3]);
+                    || preg_match('/\balign=["\']?center["\']?/i', $m[3])
+                    || preg_match('/text-align\s*:\s*center/i', $m[3]);
                 $alignStack[] = array($tag, $centered);
                 $out = $centered ? "\n:::center\n" : "\n";
                 if (preg_match('/^h([1-6])$/', $tag, $h)) {

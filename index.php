@@ -1498,7 +1498,7 @@ if (in_array($getAction, array('download', 'preview', 'zip'), true)) {
 
         $previewExt = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
         $isRaw = ($_GET['raw'] ?? '') === '1';
-        if (!$isRaw && $previewExt !== 'md') {
+        if (!$isRaw && $previewExt !== 'md' && $previewExt !== 'pdf') {
             $rawUrl = urlFor(array('action' => 'preview', 'path' => $rel, 'raw' => '1'));
             $mediaHtml = null;
             if (in_array($previewExt, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif'), true)) {
